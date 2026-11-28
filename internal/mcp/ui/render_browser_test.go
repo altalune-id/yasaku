@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -22,6 +23,13 @@ var browserCandidates = []string{
 	"/usr/bin/google-chrome",
 	"/usr/bin/chromium",
 	"/usr/bin/chromium-browser",
+}
+
+func chromeStderr(err error) []byte {
+	if ee, ok := errors.AsType[*exec.ExitError](err); ok {
+		return ee.Stderr
+	}
+	return nil
 }
 
 func findBrowser(t *testing.T) string {
@@ -115,11 +123,11 @@ func renderInBrowser(t *testing.T, fixture string) renderReport {
 	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, bin,
-		"--headless", "--disable-gpu", "--no-sandbox",
+		"--headless", "--disable-gpu", "--no-sandbox", "--user-data-dir="+t.TempDir(),
 		"--virtual-time-budget=5000", "--dump-dom", "file://"+page)
 	out, err := cmd.Output()
 	if err != nil {
-		t.Fatalf("run %s: %v", bin, err)
+		t.Fatalf("run %s: %v\n%s", bin, err, chromeStderr(err))
 	}
 	m := dumpedOut.FindSubmatch(out)
 	if m == nil {
