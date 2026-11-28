@@ -107,7 +107,8 @@ func runLocaltimeIn(t *testing.T, lang, browserTZ, body string) localtimeReport 
 		"--virtual-time-budget=5000", "--dump-dom", "file://"+file)
 	cmd.Env = append(os.Environ(), "TZ="+browserTZ)
 	out, err := cmd.Output()
-	if err != nil {
+	// NOTE: macOS Chrome can exit 2 from its teardown watchdog after writing a full DOM dump, so a complete dump wins over the exit code.
+	if err != nil && localtimeOut.Find(out) == nil {
 		t.Fatalf("run %s: %v\n%s", bin, err, chromeStderr(err))
 	}
 	m := localtimeOut.FindSubmatch(out)
