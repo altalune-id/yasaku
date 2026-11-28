@@ -126,7 +126,8 @@ func renderInBrowser(t *testing.T, fixture string) renderReport {
 		"--headless", "--disable-gpu", "--no-sandbox", "--user-data-dir="+t.TempDir(),
 		"--virtual-time-budget=5000", "--dump-dom", "file://"+page)
 	out, err := cmd.Output()
-	if err != nil {
+	// NOTE: macOS Chrome can exit 2 from its teardown watchdog after writing a full DOM dump, so a complete dump wins over the exit code.
+	if err != nil && dumpedOut.Find(out) == nil {
 		t.Fatalf("run %s: %v\n%s", bin, err, chromeStderr(err))
 	}
 	m := dumpedOut.FindSubmatch(out)

@@ -141,7 +141,8 @@ func renderViewsInBrowser(t *testing.T, cases []viewCase) map[string]viewReport 
 	out, err := exec.CommandContext(ctx, bin,
 		"--headless", "--disable-gpu", "--no-sandbox", "--user-data-dir="+t.TempDir(),
 		"--virtual-time-budget=10000", "--dump-dom", "file://"+page).Output()
-	if err != nil {
+	// NOTE: macOS Chrome can exit 2 from its teardown watchdog after writing a full DOM dump, so a complete dump wins over the exit code.
+	if err != nil && dumpedOut.Find(out) == nil {
 		t.Fatalf("run %s: %v\n%s", bin, err, chromeStderr(err))
 	}
 	m := dumpedOut.FindSubmatch(out)
