@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -128,6 +129,13 @@ func TestRowActions_TheSharedDialogTargetsThePressedRow(t *testing.T) {
 	}
 }
 
+func chromeStderr(err error) []byte {
+	if ee, ok := errors.AsType[*exec.ExitError](err); ok {
+		return ee.Stderr
+	}
+	return nil
+}
+
 func runProbe(t *testing.T, page string, flags ...string) []string {
 	t.Helper()
 	bin := localtimeBrowser(t)
@@ -137,11 +145,11 @@ func runProbe(t *testing.T, page string, flags ...string) []string {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
 	defer cancel()
-	args := append([]string{"--headless", "--disable-gpu", "--no-sandbox"}, flags...)
+	args := append([]string{"--headless", "--disable-gpu", "--no-sandbox", "--user-data-dir=" + t.TempDir()}, flags...)
 	args = append(args, "--virtual-time-budget=5000", "--dump-dom", "file://"+file)
 	out, err := exec.CommandContext(ctx, bin, args...).Output()
 	if err != nil {
-		t.Fatalf("run %s: %v", bin, err)
+		t.Fatalf("run %s: %v\n%s", bin, err, chromeStderr(err))
 	}
 	m := localtimeOut.FindSubmatch(out)
 	if m == nil {

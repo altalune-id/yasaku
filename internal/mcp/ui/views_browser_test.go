@@ -139,10 +139,10 @@ func renderViewsInBrowser(t *testing.T, cases []viewCase) map[string]viewReport 
 	ctx, cancel := context.WithTimeout(t.Context(), 90*time.Second)
 	defer cancel()
 	out, err := exec.CommandContext(ctx, bin,
-		"--headless", "--disable-gpu", "--no-sandbox",
+		"--headless", "--disable-gpu", "--no-sandbox", "--user-data-dir="+t.TempDir(),
 		"--virtual-time-budget=10000", "--dump-dom", "file://"+page).Output()
 	if err != nil {
-		t.Fatalf("run %s: %v", bin, err)
+		t.Fatalf("run %s: %v\n%s", bin, err, chromeStderr(err))
 	}
 	m := dumpedOut.FindSubmatch(out)
 	if m == nil || len(strings.TrimSpace(string(m[1]))) == 0 {

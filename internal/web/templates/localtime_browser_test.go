@@ -103,12 +103,12 @@ func runLocaltimeIn(t *testing.T, lang, browserTZ, body string) localtimeReport 
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, bin, "--headless", "--disable-gpu", "--no-sandbox",
+	cmd := exec.CommandContext(ctx, bin, "--headless", "--disable-gpu", "--no-sandbox", "--user-data-dir="+t.TempDir(),
 		"--virtual-time-budget=5000", "--dump-dom", "file://"+file)
 	cmd.Env = append(os.Environ(), "TZ="+browserTZ)
 	out, err := cmd.Output()
 	if err != nil {
-		t.Fatalf("run %s: %v", bin, err)
+		t.Fatalf("run %s: %v\n%s", bin, err, chromeStderr(err))
 	}
 	m := localtimeOut.FindSubmatch(out)
 	if m == nil {
