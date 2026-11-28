@@ -148,7 +148,8 @@ func runProbe(t *testing.T, page string, flags ...string) []string {
 	args := append([]string{"--headless", "--disable-gpu", "--no-sandbox", "--user-data-dir=" + t.TempDir()}, flags...)
 	args = append(args, "--virtual-time-budget=5000", "--dump-dom", "file://"+file)
 	out, err := exec.CommandContext(ctx, bin, args...).Output()
-	if err != nil {
+	// NOTE: macOS Chrome can exit 2 from its teardown watchdog after writing a full DOM dump, so a complete dump wins over the exit code.
+	if err != nil && localtimeOut.Find(out) == nil {
 		t.Fatalf("run %s: %v\n%s", bin, err, chromeStderr(err))
 	}
 	m := localtimeOut.FindSubmatch(out)
