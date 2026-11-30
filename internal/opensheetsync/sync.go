@@ -101,9 +101,10 @@ func (s *Syncer) Sync(ctx context.Context, projectID uuid.UUID, refs []Ref) erro
 		return err
 	}
 	refs = Dedupe(refs)
-	pushed, done, renewed := 0, 0, false
+	pushed, done, renewed, cut := 0, 0, false, false
 	for _, r := range refs {
 		if !rowBudget(ctx) {
+			cut = !errors.Is(ctx.Err(), context.Canceled)
 			break
 		}
 		n, err := s.syncRow(ctx, c, l, r)
@@ -129,8 +130,8 @@ func (s *Syncer) Sync(ctx context.Context, projectID uuid.UUID, refs []Ref) erro
 	if pushed > 0 {
 		s.outcome(ctx, l, "")
 	}
-	// NOTE: one follow-up per full batch that made progress drains a backlog page by page without fan-out; a short page or no push ends the chain.
-	if s.queued && len(refs) >= maxRefsPerJob && done == len(refs) && pushed > 0 {
+	// NOTE: one follow-up per job that made progress and either finished a full batch or stopped on its budget drains a backlog without fan-out; a cancel, a short finished page or no push ends the chain.
+	if s.queued && pushed > 0 && (cut || (len(refs) >= maxRefsPerJob && done == len(refs))) {
 		s.followUp(ctx, l)
 	}
 	return nil

@@ -129,9 +129,9 @@ few minutes), then run Test again. yasaku does not purge opensheet's cache: that
    PATCHes. A deleted row is DELETEd (tombstoned). It settles `synced_version` by compare-and-set;
    a mark during the push makes it push again, at most 3 times. It stops starting rows 10s before
    its deadline.
-4. **Fast drain**, queue on only: a job that got a full batch of 50, processed all of them and
-   pushed at least one, submits one follow-up job with the next 50 claimable dirty rows. Inline jobs
-   never chain.
+4. **Fast drain**, queue on only: a job that pushed at least one row and either processed a full
+   batch of 50 or stopped on its 10s headroom submits one follow-up job with the next 50 claimable
+   dirty rows. A cancelled job, a job that pushed nothing and an inline job never chain.
 5. **The reconciler** `opensheet-reconcile` runs every 15 minutes (90s jitter) per org, singleton,
    60s per org. It re-submits rows still dirty a minute after their last mark or failed push that
    are not leased, not waiting on `retry_after` and not given up: one page of 50 per project when queued, up to two
@@ -141,10 +141,10 @@ few minutes), then run Test again. yasaku does not purge opensheet's cache: that
    50 dirty rows. It runs on every off→on, on a Save that points an enabled link at other sheets, and
    on "Sync everything now".
 
-| `queue.enabled` | A write waits for                         | A backfill drains                                      |
-| --------------- | ----------------------------------------- | ------------------------------------------------------ |
-| `true`          | the publish only                          | 50 rows per job, job after job (fast drain)            |
-| `false`         | one inline job of up to 50 rows (20s cap) | 50 rows at once, then 100 per project every 15 minutes |
+| `queue.enabled` | A write waits for                         | A backfill drains                                                             |
+| --------------- | ----------------------------------------- | ----------------------------------------------------------------------------- |
+| `true`          | the publish only                          | up to 50 rows per job (25s handler, 10s headroom), job after job (fast drain) |
+| `false`         | one inline job of up to 50 rows (20s cap) | the rows it starts in its first 10s, then 100 per project every 15 minutes    |
 
 ## Failures
 
