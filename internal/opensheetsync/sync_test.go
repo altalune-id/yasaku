@@ -422,10 +422,8 @@ type shrinkingDeadline struct {
 
 func (c *shrinkingDeadline) Deadline() (time.Time, bool) { return *c.at.Load(), true }
 
-func TestSync_ABatchCutShortByTheBudgetDoesNotFollowUp(t *testing.T) {
-	e := newSyncEnv(t)
-	follow := &fakes.Queue{}
-	syncer := e.newSyncer(follow, true)
+func budgetStoppedBatch(t *testing.T, e *syncEnv, syncer *opensheetsync.Syncer) []opensheetsync.Ref {
+	t.Helper()
 	refs := make([]opensheetsync.Ref, 0, 60)
 	for range 60 {
 		refs = append(refs, e.tx(t, "x"))
@@ -435,9 +433,141 @@ func TestSync_ABatchCutShortByTheBudgetDoesNotFollowUp(t *testing.T) {
 	ctx.at.Store(&far)
 	e.source.onRead = func() { near := time.Now().Add(time.Second); ctx.at.Store(&near) }
 	require.NoError(t, syncer.Sync(ctx, e.tc.ProjectID, refs[:50]))
+	st, _ := e.store.State(e.tc.OrgID, refs[0].Entity, refs[0].ID)
+	require.False(t, st.Dirty(), "the first row was pushed")
+	st, _ = e.store.State(e.tc.OrgID, refs[1].Entity, refs[1].ID)
+	require.True(t, st.Dirty(), "the budget stopped the batch after its first row")
+	return refs
+}
+
+func TestSync_DeadlineStopChainsFollowUp(t *testing.T) {
+	e := newSyncEnv(t)
+	follow := &fakes.Queue{}
+	refs := budgetStoppedBatch(t, e, e.newSyncer(follow, true))
+	calls := follow.Recorded()
+	require.Len(t, calls, 1, "a job stopped by its budget hands the rest to one follow-up")
+	next := calls[0].Data.(opensheetsync.SyncPayload)
+	require.Equal(t, e.tc.ProjectID, next.ProjectID)
+	require.Len(t, next.Refs, 50)
+	for _, r := range next.Refs {
+		require.NotEqual(t, refs[0].ID, r.ID, "the pushed row is not chained again")
+	}
+}
+
+func TestSync_InlineDeadlineStopDoesNotChain(t *testing.T) {
+	e := newSyncEnv(t)
+	inline := &fakes.Queue{}
+	budgetStoppedBatch(t, e, e.newSyncer(inline, false))
+	require.Empty(t, inline.Recorded(), "inline: the reconciler drains the rest")
+}
+
+func TestSync_ASmallCutBatchFollowsUpOnce(t *testing.T) {
+	e := newSyncEnv(t)
+	follow := &fakes.Queue{}
+	refs := make([]opensheetsync.Ref, 0, 60)
+	for range 60 {
+		refs = append(refs, e.tx(t, "x"))
+	}
+	ctx := &shrinkingDeadline{Context: e.ctx}
+	far := time.Now().Add(time.Hour)
+	ctx.at.Store(&far)
+	e.source.onRead = func() { near := time.Now().Add(time.Second); ctx.at.Store(&near) }
+	require.NoError(t, e.newSyncer(follow, true).Sync(ctx, e.tc.ProjectID, refs[:10]))
 	st, _ := e.store.State(e.tc.OrgID, refs[1].Entity, refs[1].ID)
 	require.True(t, st.Dirty(), "the budget stopped the batch after its first row")
-	require.Empty(t, follow.Recorded(), "a batch the budget cut short leaves the rest to the reconciler")
+	calls := follow.Recorded()
+	require.Len(t, calls, 1, "a short job cut by its budget still chains, so a backlog's tail drains")
+	next := calls[0].Data.(opensheetsync.SyncPayload)
+	require.Len(t, next.Refs, 50)
+	for _, r := range next.Refs {
+		require.NotEqual(t, refs[0].ID, r.ID, "the pushed row is not chained again")
+	}
+}
+
+func TestSync_ACutBatchThatPushedNothingDoesNotFollowUp(t *testing.T) {
+	e := newSyncEnv(t)
+	follow := &fakes.Queue{}
+	refs := make([]opensheetsync.Ref, 0, 50)
+	for range 50 {
+		refs = append(refs, e.tx(t, "x"))
+	}
+	ctx, cancel := context.WithTimeout(e.ctx, 5*time.Second)
+	defer cancel()
+	require.NoError(t, e.newSyncer(follow, true).Sync(ctx, e.tc.ProjectID, refs))
+	require.Empty(t, follow.Recorded(), "a job that pushed nothing ends the chain")
+}
+
+func TestSync_ACancelledBatchDoesNotFollowUp(t *testing.T) {
+	e := newSyncEnv(t)
+	follow := &fakes.Queue{}
+	refs := make([]opensheetsync.Ref, 0, 50)
+	for range 50 {
+		refs = append(refs, e.tx(t, "x"))
+	}
+	ctx, cancel := context.WithCancel(e.ctx)
+	defer cancel()
+	syncer := opensheetsync.NewSyncer(ctxStore{OpensheetSync: e.store, beforeSettle: cancel}, slog.New(slog.NewTextHandler(io.Discard, nil)),
+		apperror.NewReporter(slog.New(slog.DiscardHandler), false).Unexpected, opensheetsync.SyncerDeps{
+			Sealer: e.sealer, Endpoint: opensheetsync.Endpoint{BaseURL: e.sheets.URL(), AllowPrivateHosts: true, Timeout: 2 * time.Second},
+			Source: e.source, Jobs: follow, Queued: true, Now: func() time.Time { return e.now },
+		})
+	require.NoError(t, syncer.Sync(ctx, e.tc.ProjectID, refs))
+	st, _ := e.store.State(e.tc.OrgID, refs[1].Entity, refs[1].ID)
+	require.True(t, st.Dirty(), "the cancel stopped the batch after its first row")
+	require.Empty(t, follow.Recorded(), "a cancelled job never chains")
+}
+
+type expiringCtx struct {
+	context.Context
+	done    chan struct{}
+	expired atomic.Bool
+}
+
+func (c *expiringCtx) expire() {
+	if c.expired.CompareAndSwap(false, true) {
+		close(c.done)
+	}
+}
+
+func (c *expiringCtx) Deadline() (time.Time, bool) {
+	if c.expired.Load() {
+		return time.Now().Add(-time.Second), true
+	}
+	return time.Now().Add(time.Hour), true
+}
+
+func (c *expiringCtx) Done() <-chan struct{} { return c.done }
+
+func (c *expiringCtx) Err() error {
+	if c.expired.Load() {
+		return context.DeadlineExceeded
+	}
+	return nil
+}
+
+func TestSync_ADeadlinePassingDuringASettleStillFollowsUp(t *testing.T) {
+	e := newSyncEnv(t)
+	follow := &fakes.Queue{}
+	refs := make([]opensheetsync.Ref, 0, 50)
+	for range 50 {
+		refs = append(refs, e.tx(t, "x"))
+	}
+	ctx := &expiringCtx{Context: e.ctx, done: make(chan struct{})}
+	syncer := opensheetsync.NewSyncer(ctxStore{OpensheetSync: e.store, beforeSettle: ctx.expire}, slog.New(slog.NewTextHandler(io.Discard, nil)),
+		apperror.NewReporter(slog.New(slog.DiscardHandler), false).Unexpected, opensheetsync.SyncerDeps{
+			Sealer: e.sealer, Endpoint: opensheetsync.Endpoint{BaseURL: e.sheets.URL(), AllowPrivateHosts: true, Timeout: 2 * time.Second},
+			Source: e.source, Jobs: follow, Queued: true, Now: func() time.Time { return e.now },
+		})
+	require.NoError(t, syncer.Sync(ctx, e.tc.ProjectID, refs))
+	st, _ := e.store.State(e.tc.OrgID, refs[0].Entity, refs[0].ID)
+	require.False(t, st.Dirty(), "the settle ran detached from the expired deadline")
+	calls := follow.Recorded()
+	require.Len(t, calls, 1, "a deadline is a budget stop, not a cancel")
+	next := calls[0].Data.(opensheetsync.SyncPayload)
+	require.Len(t, next.Refs, 49)
+	for _, r := range next.Refs {
+		require.NotEqual(t, refs[0].ID, r.ID, "the pushed row is not chained again")
+	}
 }
 
 type deadlineQueue struct {
