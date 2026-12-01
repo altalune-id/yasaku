@@ -35,7 +35,7 @@ templ LoginPage(d web.LayoutData, v LoginView) {
 					href={ templ.SafeURL(d.Href("/login/oidc?return_to=" + v.ReturnTo)) }
 				>
 					<img class="btn-sso__logo" src={ d.OIDCButtonLogoURL() } alt="" aria-hidden="true" width="24" height="24"/>
-					<span class="btn-sso__label">{ d.Tr("login.continue_as") } { v.LastEmail }</span>
+					<span class="btn-sso__label flex gap-1"><span class="shrink-0">{ d.Tr("login.continue_as") }</span> <bdi dir="ltr" class="block min-w-0 truncate">{ v.LastEmail }</bdi></span>
 					<span class="btn-sso__chev" aria-hidden="true">→</span>
 				</a>
 				<p class="mt-3 text-center text-sm text-base-content/70">

@@ -106,9 +106,12 @@ html, body {
 	transform: translateX(2px);
 	color: var(--color-primary);
 }
+.btn-sso__chev:dir(rtl) {
+	transform: scaleX(-1);
+}
 .btn-sso:hover .btn-sso__chev:dir(rtl),
 .btn-sso:focus-visible .btn-sso__chev:dir(rtl) {
-	transform: translateX(-2px);
+	transform: translateX(-2px) scaleX(-1);
 }
 
 [data-theme$="-dark"] .surface {
