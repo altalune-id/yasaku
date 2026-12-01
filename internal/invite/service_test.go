@@ -267,3 +267,28 @@ func TestInviteSend_EscalationRefused(t *testing.T) {
 		t.Fatalf("an owner may invite an owner: %v", err)
 	}
 }
+
+// SECURITY: an owner invite makes an owner on accept, so only a built-in owner sends one.
+func TestInviteSend_OwnerNeedsBuiltinOwner(t *testing.T) {
+	t.Parallel()
+	store := fakes.NewInvite()
+	svc, _ := newService(t, store)
+	tc := tenant.Context{OrgID: uuid.New(), UserID: uuid.New()}
+	custom := fakes.AsRole(context.Background(), tc, "custom", authz.Builtin("owner")...)
+
+	_, err := svc.Send(custom, invite.SendRequest{Email: "boss@example.com", Role: invite.RoleOwner})
+	if !authz.IsEscalationError(err) {
+		t.Fatalf("a custom role holding every permission inviting an owner: want EscalationError, got %T: %v", err, err)
+	}
+	if store.Len() != 0 {
+		t.Fatal("a refused invite must not be saved")
+	}
+	if _, err := svc.Send(custom, invite.SendRequest{Email: "peer@example.com", Role: invite.RoleAdmin}); err != nil {
+		t.Fatalf("a custom role holding every permission may invite an admin: %v", err)
+	}
+	otherOrg := fakes.Owner(context.Background(), tenant.Context{OrgID: uuid.New(), UserID: tc.UserID})
+	_, err = svc.Send(tenant.Into(otherOrg, tc), invite.SendRequest{Email: "x@example.com", Role: invite.RoleOwner})
+	if err == nil {
+		t.Fatal("an owner of another org must not invite an owner here")
+	}
+}

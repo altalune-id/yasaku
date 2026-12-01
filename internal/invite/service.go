@@ -67,7 +67,7 @@ func (s *Service) Send(ctx context.Context, req SendRequest) (*Invite, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !authz.Covers(authz.Held(ctx), perms...) {
+	if !authz.Covers(authz.Held(ctx), perms...) || (req.Role == RoleOwner && !callerIsOwner(ctx)) {
 		return nil, &authz.EscalationError{Role: s.roleLabel(ctx, req.Role, req.RoleID)}
 	}
 	ctx, span := tracer.Start(ctx, "invite.Send")
@@ -76,6 +76,11 @@ func (s *Service) Send(ctx context.Context, req SendRequest) (*Invite, error) {
 		return nil, &InvitesDisabledError{Reason: "invites require OIDC in selfhosted mode; set YASAKU_OIDC_ISSUER to enable"}
 	}
 	return s.send.Execute(ctx, req)
+}
+
+func callerIsOwner(ctx context.Context) bool {
+	tc, err := tenant.From(ctx)
+	return err == nil && authz.IsOwner(ctx, tc.OrgID)
 }
 
 // NOTE: a display label only, so a failed lookup falls back to the bare role kind.
