@@ -76,6 +76,11 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.fail(w, r, &MethodNotAllowedError{})
 }
 
+// NotFoundHandler answers every request with the data plane's not_found envelope, for when no data plane route is mounted.
+func NotFoundHandler() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { writeError(w, &NotFoundError{}) })
+}
+
 func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 	if statusFor(err).status >= http.StatusInternalServerError {
 		h.log.ErrorContext(r.Context(), "data plane request failed",

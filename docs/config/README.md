@@ -120,6 +120,12 @@ one account once and never overwrite it. Boot writes nothing — it reconciles t
 - `cloud` needs `db.driver=postgres`; a local recipe is in
   [`deployment`](../deployment/README.md#cloud-mode-locally).
 
+## Brand
+
+| Key                  | Default | Awareness | Meaning                                                                               |
+| -------------------- | ------- | --------- | ------------------------------------------------------------------------------------- |
+| `brand.marketingURL` | empty   | `-`       | Public product page. The not-found page links to it for signed-out visitors when set. |
+
 ## Machine surfaces
 
 | Key                 | Default | Awareness | Meaning                                                                                                      |
