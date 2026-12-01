@@ -94,6 +94,12 @@ func Can(ctx context.Context, p Permission) error {
 	return &DeniedError{Permission: p, Org: pr.HeldOrg, Side: sideOf(pr, p), Scopes: slices.Clone(pr.Scopes)}
 }
 
+// IsOwner reports whether the principal on ctx holds the built-in owner role in orgID. SECURITY: a custom role holding every permission is still not an owner.
+func IsOwner(ctx context.Context, orgID uuid.UUID) bool {
+	p := session.PrincipalFrom(ctx)
+	return orgID != uuid.Nil && p.HeldOrgID == orgID && p.HeldRole == "owner"
+}
+
 // Held returns the permissions the principal bound on ctx holds.
 func Held(ctx context.Context) []Permission {
 	if sys, _ := ctx.Value(systemKey{}).(bool); sys {

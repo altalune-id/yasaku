@@ -6,12 +6,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/google/uuid"
-
 	"altalune.id/yasaku/internal/apperror"
 	"altalune.id/yasaku/internal/limits"
 	"altalune.id/yasaku/internal/platform/audit"
-	"altalune.id/yasaku/internal/platform/session"
+	"altalune.id/yasaku/internal/platform/authz"
 	"altalune.id/yasaku/internal/platform/tenant"
 )
 
@@ -163,8 +161,7 @@ func CanWipe(ctx context.Context) bool {
 	if err != nil {
 		return false
 	}
-	p := session.PrincipalFrom(ctx)
-	return p.HeldOrgID == tc.OrgID && tc.OrgID != uuid.Nil && p.HeldRole == "owner"
+	return authz.IsOwner(ctx, tc.OrgID)
 }
 
 func (w *WipeWorkflow) pass(ctx context.Context, op string, err error, tc tenant.Context) error {

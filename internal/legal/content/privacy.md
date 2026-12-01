@@ -1,6 +1,6 @@
 ---
 title: Privacy Policy
-updated: 2026-11-25
+updated: 2026-12-01
 ---
 
 This policy explains what this yasaku service stores, who can see it, and how you take it out or delete it. "We" means the operator of this service.
@@ -27,7 +27,7 @@ We never sell your data. We share it only when the law requires it, or with the 
 
 ## 5. Staff access
 
-Our staff can open your organization only to help with a support request. A support visit is read-only: staff cannot change anything. Each visit records the reason, the owners of the organization are emailed when it starts, and every visit is listed in the organization's Activity page.
+Our staff can open your organization only to answer a support request, to investigate abuse or a security problem, or when the law requires it. Each visit needs a written reason and ends after 60 minutes unless staff extend it. The owners of the organization are emailed when it starts, and every visit is listed in the organization's Activity page. A visit is read-only: staff can see your ledger but cannot change anything. Our hosting providers store the data for us. No one else is given access.
 
 ## 6. How long we keep it
 
@@ -39,9 +39,13 @@ Our staff can open your organization only to help with a support request. A supp
 
 - Download a project's wallets, categories, transactions and periods as CSV files from the project settings at any time.
 - An owner can wipe a project's data from the project settings.
-- To delete your account, email %CONTACT%.
-- We confirm an account deletion within 72 hours and finish within 30 days.
+- To delete your account, email %CONTACT% from the address on your account. We may ask you to prove who you are.
+- We delete your account within 3 x 24 hours of your request.
 
-## 8. Contact
+## 8. Breaches
+
+If a breach exposes your personal data, we tell you, and the authority where the law requires it, within 3 x 24 hours of finding it.
+
+## 9. Contact
 
 Send privacy questions to %CONTACT%.

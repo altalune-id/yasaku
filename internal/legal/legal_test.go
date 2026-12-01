@@ -82,7 +82,9 @@ func TestPrivacy_NoTemplateText(t *testing.T) {
 		"reason",
 		"emailed",
 		"activity",
-		"within 72 hours and finish within 30 days",
+		"within 3 x 24 hours",
+		"60 minutes",
+		"breach",
 		"never sell",
 		"opensheet",
 		"ai assistant",
@@ -104,6 +106,25 @@ func TestTerms_FairUse(t *testing.T) {
 	}
 }
 
+func TestTerms_NoContinuedUseAcceptance(t *testing.T) {
+	t.Parallel()
+	d, err := legal.Terms()
+	if err != nil {
+		t.Fatalf("Terms() error: %v", err)
+	}
+	body := strings.ToLower(d.HTML)
+	for _, gone := range []string{"sample", "placeholder", "continued use", "continuing past", "by using"} {
+		if strings.Contains(body, gone) {
+			t.Errorf("terms still carry %q", gone)
+		}
+	}
+	for _, want := range []string{"tick the box", "we may change these limits", "suspended"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("terms are missing %q", want)
+		}
+	}
+}
+
 func TestPrivacy_ContactFillsTheEmailSentences(t *testing.T) {
 	t.Parallel()
 	d, err := legal.Privacy()
@@ -121,7 +142,7 @@ func TestPrivacy_ContactFillsTheEmailSentences(t *testing.T) {
 	if strings.Contains(without, "mailto:") || strings.Contains(without, "%CONTACT%") {
 		t.Error("an empty contact leaves a link or the raw token")
 	}
-	if !strings.Contains(with, `<h2>8. Contact</h2>
+	if !strings.Contains(with, `<h2>9. Contact</h2>
 <p>Send privacy questions to <a class="link" href="mailto:help@example.com">help@example.com</a>.</p>`) {
 		t.Error("the Contact section is missing or the questions line is not its paragraph")
 	}
@@ -130,7 +151,7 @@ func TestPrivacy_ContactFillsTheEmailSentences(t *testing.T) {
 			t.Errorf("an empty contact keeps %q", gone)
 		}
 	}
-	if !strings.Contains(without, "We confirm an account deletion within 72 hours and finish within 30 days.") {
+	if !strings.Contains(without, "We delete your account within 3 x 24 hours of your request.") {
 		t.Error("the deletion promise goes with the contact sentence")
 	}
 	if !strings.Contains(d.HTML, "%CONTACT%") {

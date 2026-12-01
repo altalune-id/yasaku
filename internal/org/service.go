@@ -15,7 +15,6 @@ import (
 	"altalune.id/yasaku/internal/platform/audit"
 	"altalune.id/yasaku/internal/platform/authz"
 	"altalune.id/yasaku/internal/platform/capabilities"
-	"altalune.id/yasaku/internal/platform/session"
 	"altalune.id/yasaku/internal/platform/tenant"
 	customrole "altalune.id/yasaku/internal/role"
 	slugs "altalune.id/yasaku/slug"
@@ -500,7 +499,7 @@ func (s *Service) removable(ctx context.Context, orgID, userID uuid.UUID) (*Memb
 	if err != nil {
 		return nil, err
 	}
-	if !covers || (m.Role == RoleOwner && !callerIsOwner(ctx, orgID)) {
+	if !covers || (m.Role == RoleOwner && !authz.IsOwner(ctx, orgID)) {
 		return nil, &authz.EscalationError{Role: string(m.Role), Op: authz.EscalationRemove}
 	}
 	if m.Role == RoleOwner {
@@ -547,12 +546,6 @@ func (s *Service) permissionsOf(ctx context.Context, r roleRef) ([]authz.Permiss
 		return nil, s.unexpected(ctx, "org: role permissions", err, "role_id", r.id.String())
 	}
 	return perms, nil
-}
-
-// SECURITY: only a built-in owner makes, demotes or removes an owner; a custom role holding every permission is still not one.
-func callerIsOwner(ctx context.Context, orgID uuid.UUID) bool {
-	p := session.PrincipalFrom(ctx)
-	return p.HeldOrgID == orgID && p.HeldRole == string(RoleOwner)
 }
 
 // NOTE: a display label only, so a failed lookup falls back to the bare role kind.
@@ -628,7 +621,7 @@ func (s *Service) settable(ctx context.Context, orgID, userID uuid.UUID, next ro
 	if err != nil {
 		return nil, err
 	}
-	if !covers || ((m.Role == RoleOwner || next.role == RoleOwner) && !callerIsOwner(ctx, orgID)) {
+	if !covers || ((m.Role == RoleOwner || next.role == RoleOwner) && !authz.IsOwner(ctx, orgID)) {
 		return nil, &authz.EscalationError{Role: s.roleLabel(ctx, next)}
 	}
 	if m.Role == RoleOwner && next.role != RoleOwner {
@@ -679,7 +672,7 @@ func (s *Service) MemberControls(ctx context.Context, orgID uuid.UUID) ([]Member
 		if makeOwner, err = s.covers(ctx, builtin(RoleOwner)); err != nil {
 			return nil, nil, err
 		}
-		makeOwner = makeOwner && callerIsOwner(ctx, orgID)
+		makeOwner = makeOwner && authz.IsOwner(ctx, orgID)
 	}
 	out := make([]MemberControl, 0, len(profiles))
 	for _, m := range profiles {
@@ -689,7 +682,7 @@ func (s *Service) MemberControls(ctx context.Context, orgID uuid.UUID) ([]Member
 			if err != nil {
 				return nil, nil, err
 			}
-			editable = editable && (m.Role != RoleOwner || callerIsOwner(ctx, orgID))
+			editable = editable && (m.Role != RoleOwner || authz.IsOwner(ctx, orgID))
 			c.RoleEditable = editable
 			c.Removable = editable && m.UserID != tc.UserID && !c.LastOwner
 			c.CanMakeOwner = editable && makeOwner && m.Role != RoleOwner
