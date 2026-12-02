@@ -235,6 +235,10 @@ func (h *OpensheetHandler) connectView(sc ProjectScope, v *templates.OpensheetVi
 		return
 	}
 	choices, err := h.Opensheet.Choices(sc.req.Context())
+	if opensheetsync.IsNotGrantorError(err) {
+		v.Waiting = true
+		return
+	}
 	if err != nil {
 		h.LogErr("web opensheet: choices", err)
 		b := opensheetBannerFrom(err)

@@ -767,6 +767,7 @@ opensheet.picker.target_option: "{{.Project}} ({{.Org}}/{{.Slug}}) · {{.Email}}
 opensheet.picker.target_hint: "Hanya projek dengan akaun Google yang berfungsi disenaraikan."
 opensheet.picker.missing_link: "Projek tiada dalam senarai? Sambungkan Google kepadanya dalam OpenSheet."
 opensheet.picker.copy_note: "Sheet ini ialah salinan rekod anda. Suntingan dalam Sheet akan digantikan oleh Yasaku."
+opensheet.picker.waiting: "Menunggu pengurus yang menyambungkan OpenSheet memilih tempat Sheet dibuat. Hanya orang itu boleh memilih, kerana Sheet dibuat dengan akaun OpenSheet mereka."
 opensheet.picker.create: "Cipta Sheet dan mula segerak"
 opensheet.picker.cancel: "Batal"
 opensheet.setup.refresh: "Muat semula"

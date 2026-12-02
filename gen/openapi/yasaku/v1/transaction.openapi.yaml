@@ -695,6 +695,7 @@ components:
           items:
             $ref: '#/components/schemas/yasaku.v1.BatchItem'
           title: items
+          description: At most 100 items; a longer batch is refused with TXN013.
         confirm:
           type: boolean
           title: confirm

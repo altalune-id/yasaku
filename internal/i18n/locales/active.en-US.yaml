@@ -774,6 +774,7 @@ opensheet.picker.target_option: "{{.Project}} ({{.Org}}/{{.Slug}}) · {{.Email}}
 opensheet.picker.target_hint: "Only projects with a working Google account are listed."
 opensheet.picker.missing_link: "Project not listed? Connect Google to it in OpenSheet."
 opensheet.picker.copy_note: "This Sheet is a copy of your records. Edits made in the Sheet are replaced by Yasaku."
+opensheet.picker.waiting: "Waiting for the manager who connected OpenSheet to pick where the Sheet goes. Only that person can pick, because the Sheet is created with their OpenSheet account."
 opensheet.picker.create: "Create Sheet and start sync"
 opensheet.picker.cancel: "Cancel"
 opensheet.setup.refresh: "Refresh"

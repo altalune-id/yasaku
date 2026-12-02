@@ -18,6 +18,7 @@ import (
 	yasakuv1 "altalune.id/yasaku/gen/go/yasaku/v1"
 	"altalune.id/yasaku/gen/go/yasaku/v1/yasakuv1connect"
 	"altalune.id/yasaku/internal/apikey"
+	"altalune.id/yasaku/internal/apperror"
 	"altalune.id/yasaku/internal/boot"
 	"altalune.id/yasaku/internal/org"
 	"altalune.id/yasaku/internal/platform/authn"
@@ -28,6 +29,7 @@ import (
 	"altalune.id/yasaku/internal/platform/tokens"
 	"altalune.id/yasaku/internal/project"
 	"altalune.id/yasaku/internal/testutil/fakes"
+	"altalune.id/yasaku/internal/transaction"
 	"altalune.id/yasaku/internal/user"
 	"altalune.id/yasaku/internal/web"
 	"altalune.id/yasaku/logger"
@@ -682,6 +684,30 @@ func TestRecordBatch_PreviewWritesNothingAndReportsPerItemOutcomes(t *testing.T)
 	after, err := tc.ListTransactions(ctx, connect.NewRequest(&yasakuv1.ListTransactionsRequest{}))
 	require.NoError(t, err)
 	require.Len(t, after.Msg.GetTransactions(), 2, "only the resolvable item is recorded")
+}
+
+func TestRecordBatch_RefusesMoreThanMaxItems(t *testing.T) {
+	h := newYasakuHarness(t)
+	ctx := t.Context()
+	h.createWallet(ctx, "BCA", &yasakuv1.Money{Amount: "1000000"})
+	tc := h.txClient()
+
+	item := &yasakuv1.BatchItem{Kind: "expense", Wallet: "BCA", Amount: &yasakuv1.Money{Amount: "1000"}}
+	items := make([]*yasakuv1.BatchItem, transaction.MaxBatchItems+1)
+	for i := range items {
+		items[i] = item
+	}
+	_, err := tc.RecordBatch(ctx, connect.NewRequest(&yasakuv1.RecordBatchRequest{Items: items, Confirm: true}))
+	require.Equal(t, connect.CodeInvalidArgument, connectCode(err))
+	require.Equal(t, apperror.CodeTransactionBatchTooLarge, appErrorDetail(t, err).GetCode())
+
+	list, err := tc.ListTransactions(ctx, connect.NewRequest(&yasakuv1.ListTransactionsRequest{}))
+	require.NoError(t, err)
+	require.Len(t, list.Msg.GetTransactions(), 1, "an over-cap batch records nothing")
+
+	preview, err := tc.RecordBatch(ctx, connect.NewRequest(&yasakuv1.RecordBatchRequest{Items: items[:transaction.MaxBatchItems]}))
+	require.NoError(t, err)
+	require.Len(t, preview.Msg.GetPreview(), transaction.MaxBatchItems)
 }
 
 func TestReviseAndDeleteTransaction_PreviewsKeepTheStoredID(t *testing.T) {

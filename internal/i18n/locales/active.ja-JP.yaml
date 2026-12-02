@@ -767,6 +767,7 @@ opensheet.picker.target_option: "{{.Project}} ({{.Org}}/{{.Slug}}) · {{.Email}}
 opensheet.picker.target_hint: "使用できる Google アカウントがあるプロジェクトのみ表示されます。"
 opensheet.picker.missing_link: "プロジェクトが表示されない場合は、OpenSheet でそのプロジェクトに Google を接続してください。"
 opensheet.picker.copy_note: "このシートは記録のコピーです。シートでの編集は Yasaku によって上書きされます。"
+opensheet.picker.waiting: "OpenSheet を接続した管理者がシートの作成先を選ぶのを待っています。シートはその人の OpenSheet アカウントで作成されるため、選べるのはその人だけです。"
 opensheet.picker.create: "シートを作成して同期を開始"
 opensheet.picker.cancel: "キャンセル"
 opensheet.setup.refresh: "再読み込み"

@@ -84,7 +84,7 @@ Two more response fields appear across the surface:
 | `record_expense`          | write | ✓   | Money out of a wallet.                                                |
 | `record_income`           | write | ✓   | Money into a wallet.                                                  |
 | `record_transfer`         | write | ✓   | Money between own wallets; not an expense.                            |
-| `record_batch`            | write | ✓   | Many transactions at once, each recorded independently.               |
+| `record_batch`            | write | ✓   | Up to 100 transactions at once, each recorded independently.          |
 | `revise_tx`               | write | ✓   | Change a recorded transaction.                                        |
 | `delete_tx`               | write | ✓   | Remove a transaction permanently.                                     |
 | `current_period`          | read  |     | The running period and its live totals.                               |
