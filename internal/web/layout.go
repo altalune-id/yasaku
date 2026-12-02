@@ -229,12 +229,12 @@ func (d LayoutData) OIDCButtonLabel(fallback string) string {
 	return fallback
 }
 
-// OIDCButtonLogoURL returns cfg.OIDC.ButtonLogoURL if set, else the vendored altalune-logo.png under BasePath.
+// OIDCButtonLogoURL returns cfg.OIDC.ButtonLogoURL if set, else the bundled othra-mark-tile.svg under BasePath.
 func (d LayoutData) OIDCButtonLogoURL() string {
 	if s := strings.TrimSpace(d.Caps.OIDCButtonLogoURL); s != "" {
 		return s
 	}
-	return d.Static("altalune-logo.png")
+	return d.Static("othra-mark-tile.svg")
 }
 
 // WithDialogs returns a copy of d with Dialogs set.
