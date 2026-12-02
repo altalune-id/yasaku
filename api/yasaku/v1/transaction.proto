@@ -38,7 +38,7 @@ service TransactionService {
   rpc RecordBatch(RecordBatchRequest) returns (RecordBatchResponse) {
     option (mcp.v1.tool) = {
       name: "record_batch"
-      description: "Record many transactions at once, for example from one long account of a day. Each item is recorded independently, so one bad row does not undo the rest; read the per-item outcomes. Item kind is income, expense or transfer only. Each item's period must be a period ID from list_periods or current_period, never a period name, and a closed period is refused. Call without confirm to preview; call again with confirm=true to save. Each previewed outcome is the resolved intent, not the saved record: it carries no id and no timestamps, and a concurrent write landing in between can change what is actually saved."
+      description: "Record many transactions at once, for example from one long account of a day; at most 100 items per call, so split a longer list. Each item is recorded independently, so one bad row does not undo the rest; read the per-item outcomes. Item kind is income, expense or transfer only. Each item's period must be a period ID from list_periods or current_period, never a period name, and a closed period is refused. Call without confirm to preview; call again with confirm=true to save. Each previewed outcome is the resolved intent, not the saved record: it carries no id and no timestamps, and a concurrent write landing in between can change what is actually saved."
       mutation: true
       ui: "app"
     };
@@ -183,6 +183,7 @@ message RecordTransferResponse {
 
 message RecordBatchRequest {
   Target target = 1;
+  // At most 100 items; a longer batch is refused with TXN013.
   repeated BatchItem items = 2;
   bool confirm = 3;
 }

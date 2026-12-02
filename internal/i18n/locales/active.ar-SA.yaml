@@ -807,6 +807,7 @@ opensheet.picker.target_option: "{{.Project}} ({{.Org}}/{{.Slug}}) · {{.Email}}
 opensheet.picker.target_hint: "تظهر فقط المشاريع التي لديها حساب Google يعمل."
 opensheet.picker.missing_link: "المشروع غير موجود؟ اربط Google به في OpenSheet."
 opensheet.picker.copy_note: "هذا الجدول نسخة من سجلاتك. يستبدل Yasaku أي تعديل يُجرى في الجدول."
+opensheet.picker.waiting: "بانتظار المدير الذي ربط OpenSheet ليختار مكان إنشاء الجدول. يمكن لهذا الشخص وحده الاختيار، لأن الجدول يُنشأ بحساب OpenSheet الخاص به."
 opensheet.picker.create: "إنشاء الجدول وبدء المزامنة"
 opensheet.picker.cancel: "إلغاء"
 opensheet.setup.refresh: "تحديث"

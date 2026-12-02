@@ -242,6 +242,8 @@ func serviceProcedures(file protoreflect.FileDescriptor, name string) []string {
 	return procedures
 }
 
+const rpcReadMaxBytes = 4 << 20
+
 func (s *Server) handlerOptions() []connect.HandlerOption {
 	ics := []connect.Interceptor{
 		interceptor.RequestID(),
@@ -258,6 +260,7 @@ func (s *Server) handlerOptions() []connect.HandlerOption {
 	return []connect.HandlerOption{
 		connect.WithRecover(s.recoverPanic),
 		connect.WithInterceptors(ics...),
+		connect.WithReadMaxBytes(rpcReadMaxBytes),
 	}
 }
 

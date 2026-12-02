@@ -51,6 +51,7 @@ rules (append-only, `900`-`999` reserved) are the same, and `TestCodes_EveryRefI
 | `TXN010` | `apperror.CodeTransactionInvalidNote`          | Transaction Invalid Note           |
 | `TXN011` | `apperror.CodeTransactionSystemRecorded`       | Transaction System Recorded        |
 | `TXN012` | `apperror.CodeTransactionAuthorMissing`        | Transaction Author Missing         |
+| `TXN013` | `apperror.CodeTransactionBatchTooLarge`        | Transaction Batch Too Large        |
 
 ## PRD — Periods
 
@@ -88,6 +89,7 @@ rules (append-only, `900`-`999` reserved) are the same, and `TestCodes_EveryRefI
 | `OSL016` | `apperror.CodeOpensheetPrivateEndpoint`     | Opensheet Base URL Is Private    |
 | `OSL017` | `apperror.CodeOpensheetReconnectNeeded`     | Opensheet Reconnect Needed       |
 | `OSL018` | `apperror.CodeOpensheetConnectFailed`       | Opensheet Connect Failed         |
+| `OSL019` | `apperror.CodeOpensheetNotGrantor`          | Opensheet Not The Grantor        |
 
 `OSL004` covers opensheet's 404 mask and a 401 or 403 during the Test: an unknown slug, a wrong org
 or project, a revoked key, a key without the scope and a key not granted the sheet all look the same
@@ -110,6 +112,9 @@ opens. A person connects again; the sync job treats it as a link-level `grant` r
 
 `OSL018` means an OAuth connect to OpenSheet ended without a usable grant, such as a token response
 without a refresh token.
+
+`OSL019` means a manager other than the person who connected OpenSheet tried to pick where the Sheet
+goes. The grant lists and writes with the connecting person's OpenSheet account.
 
 ## DAT — Project data
 

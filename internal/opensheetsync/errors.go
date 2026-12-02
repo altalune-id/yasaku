@@ -395,3 +395,21 @@ func IsConnectFailedError(err error) bool {
 	_, ok := errors.AsType[*ConnectFailedError](err)
 	return ok
 }
+
+// NotGrantorError reports a manager acting through the project's grant who is not the person who connected it.
+type NotGrantorError struct{}
+
+func (e *NotGrantorError) Error() string {
+	return "opensheetsync: only the person who connected OpenSheet can pick"
+}
+
+// ToAppError converts the typed error into the wire envelope.
+func (e *NotGrantorError) ToAppError() *apperror.AppError {
+	return appErr(apperror.CodeOpensheetNotGrantor, "Only the person who connected OpenSheet can pick where the Sheet goes", codes.PermissionDenied, nil)
+}
+
+// IsNotGrantorError reports whether err's tree contains a *NotGrantorError.
+func IsNotGrantorError(err error) bool {
+	_, ok := errors.AsType[*NotGrantorError](err)
+	return ok
+}

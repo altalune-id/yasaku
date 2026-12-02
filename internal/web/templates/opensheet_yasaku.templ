@@ -96,6 +96,8 @@ type OpensheetView struct {
 	SetupProject string
 	SetupURL     string
 	PickTargets  []OpensheetChoice
+	// Waiting marks a manager who is not the grant's connecting person, so the picker stays with that person.
+	Waiting      bool
 	SheetTitle   string
 	SheetURL     string
 	// GrantLink marks a link that uses the OAuth grant; its API-key settings stay hidden until Disconnect.
@@ -237,7 +239,9 @@ templ OpensheetModule(d web.LayoutData, v OpensheetView) {
 		if !v.connectCard() {
 			@opensheetConnectBanner(d, v)
 		}
-		if v.picking() && v.Setup != "" {
+		if v.picking() && v.Waiting {
+			@opensheetWaiting(d, v)
+		} else if v.picking() && v.Setup != "" {
 			@opensheetSetupNeeded(d, v)
 		} else if v.picking() {
 			@opensheetPicker(d, v)
@@ -900,6 +904,18 @@ templ opensheetPicker(d web.LayoutData, v OpensheetView) {
 				@opensheetCancelConnect(d, v)
 			</div>
 		</form>
+	</section>
+}
+
+templ opensheetWaiting(d web.LayoutData, v OpensheetView) {
+	<section aria-labelledby="gs-waiting-h" class="card min-w-0 border border-base-300 bg-base-100" data-opensheet-waiting="true">
+		<div class="card-body gap-3 p-4">
+			<h2 id="gs-waiting-h" class="font-semibold">{ d.Tr("opensheet.picker.title") }</h2>
+			<p class="text-sm">{ d.Tr("opensheet.picker.waiting") }</p>
+			<div class="flex flex-wrap gap-2">
+				@opensheetCancelConnect(d, v)
+			</div>
+		</div>
 	</section>
 }
 

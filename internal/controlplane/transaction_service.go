@@ -156,6 +156,9 @@ func (s *TransactionService) RecordBatch(ctx context.Context, req *connect.Reque
 	if len(items) == 0 {
 		return connect.NewResponse(&yasakuv1.RecordBatchResponse{Needs: needs("items", "the batch is empty")}), nil
 	}
+	if len(items) > transaction.MaxBatchItems {
+		return nil, &transaction.BatchTooLargeError{Items: len(items)}
+	}
 
 	outcomes := make([]*yasakuv1.BatchOutcome, 0, len(items))
 	plans := make([]*recordPlan, len(items))

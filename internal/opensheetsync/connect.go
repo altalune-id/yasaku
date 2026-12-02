@@ -180,7 +180,7 @@ func (s *Service) Choices(ctx context.Context) (Choices, error) {
 	ctx, span := tracer.Start(ctx, "opensheetsync.Choices")
 	defer span.End()
 
-	tc, err := s.manager(ctx)
+	tc, err := s.grantor(ctx)
 	if err != nil {
 		return Choices{}, err
 	}
@@ -284,6 +284,24 @@ func (s *Service) Provision(ctx context.Context, pick Pick) (*Link, error) {
 	span.SetAttributes(attribute.String("opensheetsync.os_project", osp.Slug))
 	s.mirror.KickDirty(ctx)
 	return l, nil
+}
+
+// SECURITY: the grant carries its connecting person's opensheet account, so only that person lists or provisions through it.
+func (s *Service) grantor(ctx context.Context) (tenant.Context, error) {
+	tc, err := s.manager(ctx)
+	if err != nil || s.creds.grants == nil {
+		return tc, err
+	}
+	g, err := s.creds.grants.store.GrantByProject(ctx, tc.OrgID, tc.ProjectID)
+	switch {
+	case IsGrantNotFoundError(err):
+		return tc, nil
+	case err != nil:
+		return tenant.Context{}, s.passOrReport(ctx, "opensheetsync: grant", err, tc)
+	case g.ConnectedBy != tc.UserID:
+		return tenant.Context{}, &NotGrantorError{}
+	}
+	return tc, nil
 }
 
 func (s *Service) control(ctx context.Context, tc tenant.Context) (*opensheet.Control, error) {

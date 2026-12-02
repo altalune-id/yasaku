@@ -752,3 +752,27 @@ func TestPicker_SetupNeededCanCancel(t *testing.T) {
 	assert.Equal(t, 1, f.idp.Revocations())
 	assert.Contains(t, rec.Body.String(), `data-opensheet-connect="true"`, "back to not connected")
 }
+
+// SECURITY: a second manager never lists or provisions through the grant another person connected.
+func TestPicker_OnlyTheGrantorPicks(t *testing.T) {
+	t.Parallel()
+	f := newConnectFixture(t)
+	f.addOpensheetProject()
+	f.connect(t)
+	bob := f.member(t, "bob@yasaku.test", org.RoleAdmin)
+
+	page := f.send(t, http.MethodGet, f.path("/opensheet"), bob, nil, nil)
+	require.Equal(t, http.StatusOK, page.Code)
+	body := page.Body.String()
+	assert.NotContains(t, body, "osp-1:cred-1", "the grantor's opensheet projects stay hidden")
+	assert.NotContains(t, body, "ana@gmail.com", "the grantor's Google accounts stay hidden")
+	assert.Contains(t, body, f.en("opensheet.picker.waiting"))
+
+	rec := f.send(t, http.MethodPost, f.path("/opensheet/provision"), bob, nil, url.Values{"target": {"osp-1:cred-1"}})
+	assert.Equal(t, http.StatusForbidden, rec.Code)
+	assert.Empty(t, f.sheets.Provisions(), "nothing is created with the grantor's Google account")
+
+	rec = f.send(t, http.MethodPost, f.path("/opensheet/provision"), f.Principal, nil, url.Values{"target": {"osp-1:cred-1"}})
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	assert.Len(t, f.sheets.Provisions(), 1)
+}

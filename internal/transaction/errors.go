@@ -3,6 +3,7 @@ package transaction
 import (
 	"errors"
 	"fmt"
+	"strconv"
 
 	"google.golang.org/grpc/codes"
 
@@ -346,5 +347,34 @@ func (e *AuthorMissingError) ToAppError() *apperror.AppError {
 // IsAuthorMissingError reports whether err's chain contains an *AuthorMissingError.
 func IsAuthorMissingError(err error) bool {
 	_, ok := errors.AsType[*AuthorMissingError](err)
+	return ok
+}
+
+// MaxBatchItems is the most items one RecordBatch call accepts.
+const MaxBatchItems = 100
+
+// BatchTooLargeError reports a batch with more than MaxBatchItems items.
+type BatchTooLargeError struct{ Items int }
+
+func (e *BatchTooLargeError) Error() string {
+	return fmt.Sprintf("transaction: batch: %d items, at most %d", e.Items, MaxBatchItems)
+}
+
+// ToAppError converts the typed error into the wire envelope.
+func (e *BatchTooLargeError) ToAppError() *apperror.AppError {
+	return apperror.New(
+		apperror.CodeTransactionBatchTooLarge,
+		fmt.Sprintf("A batch holds at most %d items", MaxBatchItems),
+		codes.InvalidArgument,
+		&apperrorv1.ErrorDetail{
+			Code: apperror.CodeTransactionBatchTooLarge,
+			Meta: map[string]string{"items": strconv.Itoa(e.Items), "max": strconv.Itoa(MaxBatchItems)},
+		},
+	)
+}
+
+// IsBatchTooLargeError reports whether err's chain contains a *BatchTooLargeError.
+func IsBatchTooLargeError(err error) bool {
+	_, ok := errors.AsType[*BatchTooLargeError](err)
 	return ok
 }

@@ -115,6 +115,7 @@ const (
 	CodeTransactionInvalidNote          = "TXN010"
 	CodeTransactionSystemRecorded       = "TXN011"
 	CodeTransactionAuthorMissing        = "TXN012"
+	CodeTransactionBatchTooLarge        = "TXN013"
 
 	CodePeriodNotFound        = "PRD001"
 	CodePeriodInvalidName     = "PRD002"
@@ -144,6 +145,7 @@ const (
 	CodeOpensheetPrivateEndpoint     = "OSL016"
 	CodeOpensheetReconnectNeeded     = "OSL017"
 	CodeOpensheetConnectFailed       = "OSL018"
+	CodeOpensheetNotGrantor          = "OSL019"
 
 	CodeMCPUnauthenticated = "MCP001"
 

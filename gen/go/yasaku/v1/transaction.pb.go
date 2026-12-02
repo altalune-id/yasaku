@@ -844,10 +844,11 @@ func (x *RecordTransferResponse) GetWarning() string {
 }
 
 type RecordBatchRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Target        *Target                `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
-	Items         []*BatchItem           `protobuf:"bytes,2,rep,name=items,proto3" json:"items,omitempty"`
-	Confirm       bool                   `protobuf:"varint,3,opt,name=confirm,proto3" json:"confirm,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Target *Target                `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
+	// At most 100 items; a longer batch is refused with TXN013.
+	Items         []*BatchItem `protobuf:"bytes,2,rep,name=items,proto3" json:"items,omitempty"`
+	Confirm       bool         `protobuf:"varint,3,opt,name=confirm,proto3" json:"confirm,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1869,16 +1870,16 @@ const file_yasaku_v1_transaction_proto_rawDesc = "" +
 	"\x04note\x18\x02 \x01(\tR\x04note\"`\n" +
 	"\x17SuggestCategoryResponse\x12/\n" +
 	"\bcategory\x18\x01 \x01(\v2\x13.yasaku.v1.CategoryR\bcategory\x12\x14\n" +
-	"\x05found\x18\x02 \x01(\bR\x05found2\xb3)\n" +
+	"\x05found\x18\x02 \x01(\bR\x05found2\xe7)\n" +
 	"\x12TransactionService\x12\xb0\x05\n" +
 	"\rRecordExpense\x12\x1f.yasaku.v1.RecordExpenseRequest\x1a .yasaku.v1.RecordExpenseResponse\"\xdb\x04\xca\xf3\x18\xd6\x04\n" +
 	"\x0erecord_expense\x12\xbc\x04Record an expense (money going out) from a wallet. Amount in major units of the wallet currency. Wallet and category accept a name or an id, but period must be a period ID from list_periods or current_period, never a period name. The period must be the one containing occurred_at or one next to it, and a closed period is refused. Call without confirm to preview; call again with confirm=true to save. The preview is the resolved intent, not the saved record: it carries no id and no timestamps, and a concurrent write landing in between can change what is actually saved. \x01*\x03app\x12\xa8\x05\n" +
 	"\fRecordIncome\x12\x1e.yasaku.v1.RecordIncomeRequest\x1a\x1f.yasaku.v1.RecordIncomeResponse\"\xd6\x04\xca\xf3\x18\xd1\x04\n" +
 	"\rrecord_income\x12\xb8\x04Record income (money coming in) into a wallet. Amount in major units of the wallet currency. Wallet and category accept a name or an id, but period must be a period ID from list_periods or current_period, never a period name. The period must be the one containing occurred_at or one next to it, and a closed period is refused. Call without confirm to preview; call again with confirm=true to save. The preview is the resolved intent, not the saved record: it carries no id and no timestamps, and a concurrent write landing in between can change what is actually saved. \x01*\x03app\x12\xd7\x05\n" +
 	"\x0eRecordTransfer\x12 .yasaku.v1.RecordTransferRequest\x1a!.yasaku.v1.RecordTransferResponse\"\xff\x04\xca\xf3\x18\xfa\x04\n" +
-	"\x0frecord_transfer\x12\xdf\x04Move money between the user's own wallets; this is not an expense. Both wallets must hold the same currency and a transfer carries no category. Wallets accept a name or an id, but period must be a period ID from list_periods or current_period, never a period name. The period must be the one containing occurred_at or one next to it, and a closed period is refused. Call without confirm to preview; call again with confirm=true to save. The preview is the resolved intent, not the saved record: it carries no id and no timestamps, and a concurrent write landing in between can change what is actually saved. \x01*\x03app\x12\xce\x05\n" +
-	"\vRecordBatch\x12\x1d.yasaku.v1.RecordBatchRequest\x1a\x1e.yasaku.v1.RecordBatchResponse\"\xff\x04\xca\xf3\x18\xfa\x04\n" +
-	"\frecord_batch\x12\xe2\x04Record many transactions at once, for example from one long account of a day. Each item is recorded independently, so one bad row does not undo the rest; read the per-item outcomes. Item kind is income, expense or transfer only. Each item's period must be a period ID from list_periods or current_period, never a period name, and a closed period is refused. Call without confirm to preview; call again with confirm=true to save. Each previewed outcome is the resolved intent, not the saved record: it carries no id and no timestamps, and a concurrent write landing in between can change what is actually saved. \x01*\x03app\x12\xd3\x05\n" +
+	"\x0frecord_transfer\x12\xdf\x04Move money between the user's own wallets; this is not an expense. Both wallets must hold the same currency and a transfer carries no category. Wallets accept a name or an id, but period must be a period ID from list_periods or current_period, never a period name. The period must be the one containing occurred_at or one next to it, and a closed period is refused. Call without confirm to preview; call again with confirm=true to save. The preview is the resolved intent, not the saved record: it carries no id and no timestamps, and a concurrent write landing in between can change what is actually saved. \x01*\x03app\x12\x82\x06\n" +
+	"\vRecordBatch\x12\x1d.yasaku.v1.RecordBatchRequest\x1a\x1e.yasaku.v1.RecordBatchResponse\"\xb3\x05\xca\xf3\x18\xae\x05\n" +
+	"\frecord_batch\x12\x96\x05Record many transactions at once, for example from one long account of a day; at most 100 items per call, so split a longer list. Each item is recorded independently, so one bad row does not undo the rest; read the per-item outcomes. Item kind is income, expense or transfer only. Each item's period must be a period ID from list_periods or current_period, never a period name, and a closed period is refused. Call without confirm to preview; call again with confirm=true to save. Each previewed outcome is the resolved intent, not the saved record: it carries no id and no timestamps, and a concurrent write landing in between can change what is actually saved. \x01*\x03app\x12\xd3\x05\n" +
 	"\x11ReviseTransaction\x12#.yasaku.v1.ReviseTransactionRequest\x1a$.yasaku.v1.ReviseTransactionResponse\"\xf2\x04\xca\xf3\x18\xed\x04\n" +
 	"\trevise_tx\x12\xd6\x04Correct a transaction that is already recorded. Only the fields you send are changed; an empty category clears it. Period must be a period ID from list_periods or current_period, never a period name. A transaction inside a closed period is refused until the period is reopened, and a system-written opening or adjustment row cannot be revised. Call without confirm to preview; call again with confirm=true to save. The preview is the resolved intent, not the saved record: its id is real but its timestamps are not final, and a concurrent write landing in between can change what is actually saved. \x01*\x03app0\x01\x12\x8e\x04\n" +
 	"\x11DeleteTransaction\x12#.yasaku.v1.DeleteTransactionRequest\x1a$.yasaku.v1.DeleteTransactionResponse\"\xad\x03\xca\xf3\x18\xa8\x03\n" +
