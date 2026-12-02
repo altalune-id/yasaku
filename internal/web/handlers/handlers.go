@@ -346,6 +346,30 @@ func (d Deps) ErrorPage(w http.ResponseWriter, r *http.Request, status int, titl
 	RenderStatus(w, r, status, templates.ErrorLayout(base, view))
 }
 
+// NotFound renders the branded page for a console path no route claims; it reads the same for a missing and a forbidden resource.
+func (d Deps) NotFound(w http.ResponseWriter, r *http.Request) {
+	base := d.Base(r, pageTitle(r, "error.not_found.title"))
+	base.CurrentPath = r.URL.EscapedPath()
+	view := templates.ErrorView{
+		Status: http.StatusNotFound, Title: base.Tr("error.not_found.title"), Message: base.Tr("error.not_found.body"),
+		BackLabel: base.Tr("login.title"), BackHref: base.Href("/login"),
+		NotFound: true,
+	}
+	if base.Principal != nil {
+		view.BackLabel, view.BackHref = base.Tr("error.not_found.projects"), base.Href("/")
+	}
+	if about := d.Cfg.Brand.MarketingURL; about != "" && base.Principal == nil {
+		view.AboutLabel, view.AboutHref = base.Tr("error.not_found.about", "App", templates.AppName), about
+	}
+	w.Header().Set("X-Robots-Tag", "noindex")
+	w.Header().Set("Cache-Control", "no-store")
+	if web.IsHTMXRequest(r) {
+		RenderStatus(w, r, http.StatusNotFound, templates.ErrorFragment(base, view))
+		return
+	}
+	RenderStatus(w, r, http.StatusNotFound, templates.ErrorLayout(base, view))
+}
+
 // ErrorRef returns the code carried by the first of errs that is an AppError, or "" when none is.
 func ErrorRef(errs ...error) string {
 	for _, err := range errs {

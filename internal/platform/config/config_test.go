@@ -334,6 +334,15 @@ func TestValidate_ModeInvariants(t *testing.T) {
 			},
 			wantSub: "genesis.password without genesis.email",
 		},
+		{
+			name:    "brand.marketingURL rejects a script URL",
+			mutate:  func(c *Config) { c.Brand.MarketingURL = "javascript:alert(1)" },
+			wantSub: "MarketingURL",
+		},
+		{
+			name:   "brand.marketingURL accepts an https URL",
+			mutate: func(c *Config) { c.Brand.MarketingURL = "https://altalune.id/app/" },
+		},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

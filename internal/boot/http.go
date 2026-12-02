@@ -57,9 +57,10 @@ func buildAPIHandler(cfg *config.Config, k *platform.Kernel, s *Services, resour
 	return srv, h
 }
 
+// NOTE: always mounted, so /api/v1/ answers the data plane's JSON envelope rather than reaching the control plane.
 func buildDataHandler(cfg *config.Config, caps capabilities.Capabilities, slogger *slog.Logger, s *Services) http.Handler {
 	if !caps.DataPlaneEnabled || !mountBlog {
-		return nil
+		return dataplane.NotFoundHandler()
 	}
 	return dataplane.NewHandler(dataplane.HandlerParams{
 		BasePath: web.Path(cfg.HTTP.BasePath, "/api") + "/v1",
@@ -169,6 +170,7 @@ func buildWebHandler(d webHandlerDeps) (handler http.Handler, routes []string) {
 		ResourceMetadata: withRootMetadataAlias(resourceMetadata(cfg, d.MCP, d.APIResource), d.MCP),
 		RobotsCfg:        &struct{ RobotsTxt string }{RobotsTxt: cfg.HTTP.RobotsTxt},
 		Chains:           surfaceChains(cfg, kernel, slogger, d.Reporter, errTmpl, d.Bundle, d.DefaultLoc, d.Required),
+		NotFound:         http.HandlerFunc(deps.NotFound),
 	})
 }
 

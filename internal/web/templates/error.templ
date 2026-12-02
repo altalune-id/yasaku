@@ -6,15 +6,23 @@ import (
 )
 
 type ErrorView struct {
-	Status    int
-	Title     string
-	Message   string
-	RequestID string
-	Code string
+	Status     int
+	Title      string
+	Message    string
+	RequestID  string
+	Code       string
+	BackLabel  string
+	BackHref   string
+	AboutLabel string
+	AboutHref  string
+	NotFound   bool
 }
 
 templ ErrorPage(d web.LayoutData, v ErrorView) {
 	<section class="mx-auto max-w-md text-center py-12">
+		if v.NotFound {
+			@brandMark("mx-auto mb-4 size-12")
+		}
 		<p class="text-sm uppercase tracking-widest text-base-content/70">
 			if v.Status > 0 {
 				{ d.Tr("error.label") + " " + strconv.Itoa(v.Status) }
@@ -26,7 +34,19 @@ templ ErrorPage(d web.LayoutData, v ErrorView) {
 		if v.Message != "" {
 			<p dir="auto" class="mt-2 text-base-content/70">{ v.Message }</p>
 		}
-		<a href={ templ.SafeURL(d.Href("/")) } class="mt-6 inline-block text-primary hover:underline">{ d.Tr("error.return_home") }</a>
+		<div class="mt-6 flex flex-col items-center gap-3">
+			if v.BackHref != "" {
+				@AppButton(v.BackHref, "btn-primary", nil) {
+					{ v.BackLabel }
+				}
+			}
+			if !v.NotFound {
+				<a href={ templ.SafeURL(d.Href("/")) } class="inline-block text-primary hover:underline">{ d.Tr("error.return_home") }</a>
+			}
+			if v.AboutHref != "" {
+				<a href={ templ.SafeURL(v.AboutHref) } class="link link-hover link-primary text-sm">{ v.AboutLabel }</a>
+			}
+		</div>
 		if v.Code != "" || v.RequestID != "" {
 			<p class="mt-6 space-x-3 text-xs text-base-content/70">
 				if v.Code != "" {

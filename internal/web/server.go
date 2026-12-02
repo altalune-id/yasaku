@@ -85,6 +85,8 @@ type ServerOpts struct {
 	SessionStore     session.Store
 	Secret           []byte
 	Reporter         apperror.UnexpectedFunc
+	// NotFound answers GET and HEAD on a console path no route claims; nil keeps the plain 404.
+	NotFound http.Handler
 }
 
 type robotsConfig = struct{ RobotsTxt string }
@@ -118,6 +120,10 @@ func NewServerWithRoutes(o ServerOpts) (handler http.Handler, routes []string) {
 	outer.Handle("GET /healthz", wrap(o.Chains.Probes, healthz))
 	outer.Handle("GET /readyz", wrap(o.Chains.Probes, readyz))
 	outer.Handle("GET /robots.txt", wrap(o.Chains.Probes, robotsFromServerOpts(o)))
+	for _, path := range []string{"/healthz", "/readyz", "/robots.txt"} {
+		outer.Handle(path, wrap(o.Chains.Probes, http.HandlerFunc(probeMethodNotAllowed)))
+	}
+	outer.Handle("/.well-known/", wrap(o.Chains.Probes, http.NotFoundHandler()))
 
 	if o.APIHandler != nil {
 		outer.Handle(Path(o.BasePath, "/api")+"/", wrap(o.Chains.Control, o.APIHandler))
@@ -140,15 +146,20 @@ func NewServerWithRoutes(o ServerOpts) (handler http.Handler, routes []string) {
 
 	base := strings.TrimRight(o.BasePath, "/")
 	if base == "" {
-		outer.Handle("/", wrap(o.Chains.Console, app))
+		outer.Handle("/", wrap(o.Chains.Console, withNotFound(app, o.NotFound)))
 		return outer, rec.patterns
 	}
-	outer.Handle("/", wrap(o.Chains.Console, http.NotFoundHandler()))
-	outer.Handle(base+"/", wrap(o.Chains.Console, http.StripPrefix(base, app)))
+	outer.Handle("/", wrap(o.Chains.Console, withNotFound(http.NewServeMux(), o.NotFound)))
+	outer.Handle(base+"/", wrap(o.Chains.Console, http.StripPrefix(base, withNotFound(app, o.NotFound))))
 	outer.HandleFunc(base, func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, base+"/", http.StatusMovedPermanently)
 	})
 	return outer, rec.patterns
+}
+
+func probeMethodNotAllowed(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Allow", "GET, HEAD")
+	http.Error(w, http.StatusText(http.StatusMethodNotAllowed), http.StatusMethodNotAllowed)
 }
 
 func robotsFromServerOpts(o ServerOpts) http.Handler {

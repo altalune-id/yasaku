@@ -30,6 +30,10 @@ blog:
   # env: YASAKU_BLOG_PUBLIC_READS
   publicReads: ""
 
+brand:
+  # env: YASAKU_BRAND_MARKETING_URL
+  marketingURL: ""
+
 compliance:
   # env: YASAKU_COMPLIANCE_CONTACT_EMAIL
   contactEmail: ""
