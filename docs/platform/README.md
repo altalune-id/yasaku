@@ -144,7 +144,7 @@ One port, several backends, one factory. Reference: `internal/platform/session/`
 
 Every primitive is one field on `platform.Kernel` (`internal/platform/platform.go`): `Pool`,
 `PgConn`, `Log`, `Reporter`, `Sessions`, `Sealer`, `Verifier`, `Mail`, `AltAuth`, `Tracer`,
-`Meter`, `Notify`, `Nano`, `Caps`, `Outbox`, `Queue`, plus an unexported `closers []io.Closer`.
+`Meter`, `Notify`, `Nano`, `Caps`, `Outbox`, `Queue`, `RateLimit`, `AuthFailures`, plus an unexported `closers []io.Closer`.
 
 - **`Kernel.Queue` is never nil.** It is `queue.Disabled(log)` when `queue.enabled=false`, so a
   service calls `Submit` unconditionally. Boot adds it with `AddCloser` right after `Connect`, so
@@ -166,6 +166,33 @@ flowchart TB
 ```
 
 Exit is code 0: `context.Canceled` maps to `ExitOK` in `internal/cli/exit.go`.
+
+## Rate limits
+
+`internal/platform/ratelimit` counts with GCRA in the in-process `memory` store on
+`Kernel.RateLimit`, so limits are per instance and reset on restart. Every refusal is `RTL001`
+with `Retry-After` and a warn log naming the rule and subject. `rateLimit.enabled: false` turns
+every rule below off.
+
+| Rule               | Subject                       | Budget                   | Where                                                      |
+| ------------------ | ----------------------------- | ------------------------ | ---------------------------------------------------------- |
+| `auth-fail-ip`     | client IP                     | 30 failures per minute   | control plane, data plane and MCP, before authn            |
+| `api-principal`    | key or person                 | 60 per minute, burst 20  | after authn on the control plane and MCP                   |
+| `api-org`          | org                           | 300 per minute, burst 60 | after authn, when the principal names an org               |
+| `console-anon-ip`  | client IP                     | 60 per minute, burst 30  | console sign-in, onboarding, invite accept and legal pages |
+| `invite-org`       | org                           | 20 per 24 hours          | `invite.SendWorkflow`                                      |
+| `invite-recipient` | org and address, plus tag cut | 5 per 24 hours           | `invite.SendWorkflow`                                      |
+
+The client IP is the `http.trustedProxyHops`-th `X-Forwarded-For` entry from the right, else
+the connection address; an IPv6 client is keyed by its /64. `auth-fail-ip` lives in its own
+store, `Kernel.AuthFailures`, which lets a new key through when full. Every request carrying a
+credential in `Authorization` or `X-API-Key` holds one token while in flight and gets it back
+unless the request ended refused: a bad credential, an outage, a suspended person or a rate-limit
+refusal (`ratelimit.NoteFailedCredential`, called by `authn.Throttled`), or the caller hung up, so
+the status code never decides: gRPC answers 200. A real API key whose creator is suspended gets
+the masked answer but its token back (`ratelimit.NoteGenuineCredential`). `console-anon-ip` runs
+before the session and tenant middleware. The control plane, data plane and MCP chains also cancel
+each request's context after 10 seconds.
 
 ## Adding a primitive
 

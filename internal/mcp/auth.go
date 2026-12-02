@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 
 	"google.golang.org/grpc/codes"
@@ -17,6 +18,7 @@ import (
 	apperrorv1 "altalune.id/yasaku/gen/go/apperror/v1"
 	"altalune.id/yasaku/internal/apperror"
 	"altalune.id/yasaku/internal/platform/authn"
+	"altalune.id/yasaku/internal/platform/ratelimit"
 	"altalune.id/yasaku/internal/platform/session"
 	"altalune.id/yasaku/internal/platform/tokens"
 	rootmcp "altalune.id/yasaku/mcp"
@@ -46,6 +48,10 @@ func Authenticate(a authn.Authenticator, resource tokens.Resource, log *slog.Log
 			}
 			if ae, ok := refusal(err); ok {
 				writeRefused(r.Context(), w, ae, resource.Challenge())
+				return
+			}
+			if le, ok := ratelimit.AsLimitedError(err); ok {
+				writeLimited(r.Context(), w, le)
 				return
 			}
 			if err != nil {
@@ -182,6 +188,15 @@ func writeRefused(ctx context.Context, w http.ResponseWriter, ae *apperror.AppEr
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusForbidden)
+	_ = json.NewEncoder(w).Encode(AttachContext(ctx, rootmcp.ErrorPayload{Code: ae.Code(), Message: ae.Message()}))
+}
+
+func writeLimited(ctx context.Context, w http.ResponseWriter, le *ratelimit.LimitedError) {
+	ae := le.ToAppError()
+	w.Header().Set("Retry-After", strconv.Itoa(le.RetryAfterSeconds()))
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusTooManyRequests)
 	_ = json.NewEncoder(w).Encode(AttachContext(ctx, rootmcp.ErrorPayload{Code: ae.Code(), Message: ae.Message()}))
 }
 

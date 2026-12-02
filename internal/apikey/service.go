@@ -17,6 +17,7 @@ import (
 	"altalune.id/yasaku/internal/platform/audit"
 	"altalune.id/yasaku/internal/platform/authn"
 	"altalune.id/yasaku/internal/platform/authz"
+	"altalune.id/yasaku/internal/platform/ratelimit"
 	"altalune.id/yasaku/internal/platform/session"
 	"altalune.id/yasaku/internal/platform/tenant"
 )
@@ -493,6 +494,7 @@ func (a *Authenticator) requireLiveOwner(ctx context.Context, k *APIKey) error {
 			return err
 		}
 		if suspended {
+			ratelimit.NoteGenuineCredential(ctx)
 			return &authn.UnauthorizedError{}
 		}
 	}

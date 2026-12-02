@@ -124,6 +124,14 @@ goes. The grant lists and writes with the connecting person's OpenSheet account.
 
 `DAT001` means the wipe confirmation is not the project's name, exactly. Nothing is deleted.
 
+## RTL — Rate limits
+
+| Code     | Constant                   | Meaning      |
+| -------- | -------------------------- | ------------ |
+| `RTL001` | `apperror.CodeRateLimited` | Rate Limited |
+
+`RTL001` is `ResourceExhausted`: HTTP `429` with `Retry-After` in whole seconds on the data plane and MCP, and a `Retry-After` Connect header on the control plane. It covers failed credentials per client IP, calls per key or person and per org, and an org's daily invites. Rules: [`platform`](../platform/README.md#rate-limits).
+
 ## MCP — Reserved
 
 `MCP002`-`MCP004` were registered before the template sync and are retired. The registry is append-only,

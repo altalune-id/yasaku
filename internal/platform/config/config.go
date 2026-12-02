@@ -56,11 +56,17 @@ type Config struct {
 	DataPlane     DataPlaneConfig     `yaml:"dataplane"     mapstructure:"dataplane"`
 	Opensheet     OpensheetConfig     `yaml:"opensheet"     mapstructure:"opensheet"`
 	Brand         BrandConfig         `yaml:"brand"         mapstructure:"brand"`
+	RateLimit     RateLimitConfig     `yaml:"rateLimit"     mapstructure:"rateLimit"`
 }
 
 // BrandConfig carries the product's public presence outside the console.
 type BrandConfig struct {
 	MarketingURL string `yaml:"marketingURL" mapstructure:"marketingURL" awareness:"-" validate:"omitempty,http_url"`
+}
+
+// RateLimitConfig switches every rate limit; off, each rule allows every call.
+type RateLimitConfig struct {
+	Enabled bool `yaml:"enabled" mapstructure:"enabled" awareness:"-"`
 }
 
 // BlogConfig gates the blog data plane's uncredentialed reads.
@@ -102,6 +108,8 @@ type HTTPConfig struct {
 	StateSecret  string    `yaml:"stateSecret"  mapstructure:"stateSecret"  awareness:"required,secret,bootstrap"`
 	RobotsTxt    string    `yaml:"robotsTxt"    mapstructure:"robotsTxt"`
 	CSP          CSPConfig `yaml:"csp"          mapstructure:"csp"`
+	// TrustedProxyHops is how many proxies that append to X-Forwarded-For sit in front of yasaku; 0 keys rate limits on RemoteAddr.
+	TrustedProxyHops int `yaml:"trustedProxyHops" mapstructure:"trustedProxyHops" awareness:"required" validate:"gte=0"`
 }
 
 // CSPConfig configures the Content-Security-Policy response header.

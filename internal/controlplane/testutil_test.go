@@ -50,6 +50,7 @@ var _ tokens.Verifier = stubVerifier{}
 type harness struct {
 	t      *testing.T
 	server *httptest.Server
+	mux    http.Handler
 	orgs   *fakes.Org
 	projs  *fakes.Project
 	todos  *fakes.Todo
@@ -116,7 +117,7 @@ func newHarnessOpts(t *testing.T, p session.Principal, verr error, mods ...func(
 	mux.Handle("/api/"+blogv1connect.BlogServiceName+"/", ref)
 	ts := httptest.NewServer(mux)
 	t.Cleanup(ts.Close)
-	return &harness{t: t, server: ts, orgs: orgs, projs: projs, todos: tds, posts: posts, cats: cats, tags: tags, keys: keys, ledger: ledgers}
+	return &harness{t: t, server: ts, mux: mux, orgs: orgs, projs: projs, todos: tds, posts: posts, cats: cats, tags: tags, keys: keys, ledger: ledgers}
 }
 
 // NOTE: a token principal is held to the scope table, so the harness's person carries every scope unless a test narrows it.

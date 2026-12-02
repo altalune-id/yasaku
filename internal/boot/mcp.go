@@ -47,7 +47,7 @@ func buildMCPSurface(cfg *config.Config, log *slog.Logger, s *Services, apiSrv *
 	if err != nil {
 		return mcpSurface{}, fmt.Errorf("boot: mcp verifier: %w", err)
 	}
-	chain := authn.Chain{
+	chain := throttledAuthn(authn.Chain{
 		s.KeyAuthn,
 		user.NewAuthenticator(
 			tokens.NewAuthenticator(verifier, credentialScheme(s.KeyAuthn.Scheme(), cfg.MCP.Introspection)),
@@ -58,7 +58,7 @@ func buildMCPSurface(cfg *config.Config, log *slog.Logger, s *Services, apiSrv *
 			),
 			user.WithSuspendedContact(cfg.Compliance.ContactEmail),
 		),
-	}
+	}, s.Throttle)
 
 	registry := rootmcp.NewRegistry()
 	if err := registerTools(registry, apiSrv); err != nil {

@@ -30,6 +30,7 @@ import (
 	"altalune.id/yasaku/internal/platform/authz"
 	"altalune.id/yasaku/internal/platform/capabilities"
 	"altalune.id/yasaku/internal/platform/config"
+	"altalune.id/yasaku/internal/platform/ratelimit"
 	"altalune.id/yasaku/internal/platform/tenant"
 	"altalune.id/yasaku/internal/platform/tokens"
 	"altalune.id/yasaku/internal/project"
@@ -93,8 +94,9 @@ type Services struct {
 	WalletOpen *wallet.OpenWorkflow
 	Wipe       *ledger.WipeWorkflow
 
-	Authn       authn.Chain
+	Authn       authn.Authenticator
 	KeyAuthn    *apikey.Authenticator
+	Throttle    *ratelimit.Throttle
 	APIKeys     *apikey.Service
 	APIKeyUsage *apikey.UsageWorker
 
@@ -112,6 +114,7 @@ func buildServices(cfg *config.Config, k *platform.Kernel, caps capabilities.Cap
 	log := k.Log
 	reporter := k.Reporter
 	mail := k.Mail
+	throttle := newThrottle(cfg, k)
 
 	userStore := user.NewStore(cfg.DB, pool)
 	orgStore := org.NewStore(cfg.DB, pool, pgConn)
@@ -180,6 +183,7 @@ func buildServices(cfg *config.Config, k *platform.Kernel, caps capabilities.Cap
 		invite.WithSendUnitOfWork(uow),
 		invite.WithSendLimits(limiter, members),
 		invite.WithSendAudit(recorder),
+		invite.WithThrottle(throttle),
 	)
 	acceptWorkflow := invite.NewAcceptWorkflow(
 		inviteStore,
@@ -286,7 +290,7 @@ func buildServices(cfg *config.Config, k *platform.Kernel, caps capabilities.Cap
 		projectStoreForOnboard{store: projectStore},
 	)
 	tokenAuthn := tokens.NewAuthenticator(k.Verifier, credentialScheme(keyScheme, cfg.Tokens.Introspection))
-	chain := authn.Chain{keyAuthn, user.NewAuthenticator(tokenAuthn, userStore, tenantResolution, user.WithSuspendedContact(cfg.Compliance.ContactEmail))}
+	chain := throttledAuthn(authn.Chain{keyAuthn, user.NewAuthenticator(tokenAuthn, userStore, tenantResolution, user.WithSuspendedContact(cfg.Compliance.ContactEmail))}, throttle)
 
 	return &Services{
 		UserStore:    userStore,
@@ -335,6 +339,7 @@ func buildServices(cfg *config.Config, k *platform.Kernel, caps capabilities.Cap
 
 		Authn:       chain,
 		KeyAuthn:    keyAuthn,
+		Throttle:    throttle,
 		APIKeys:     keys,
 		APIKeyUsage: keyUsage,
 

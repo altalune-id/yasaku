@@ -127,6 +127,8 @@ http:
   robotsTxt: ""
   # [required, secret, bootstrap] env: YASAKU_HTTP_STATE_SECRET
   stateSecret: ""
+  # [required] env: YASAKU_HTTP_TRUSTED_PROXY_HOPS
+  trustedProxyHops: 0
 
 i18n:
   # [required, bootstrap] env: YASAKU_I18N_DEFAULT_LOCALE
@@ -243,6 +245,10 @@ queue:
   # env: YASAKU_QUEUE_USER
   user: ""
 
+rateLimit:
+  # env: YASAKU_RATE_LIMIT_ENABLED
+  enabled: true
+
 scheduler:
   # [bootstrap] env: YASAKU_SCHEDULER_ENABLED
   enabled: true
@@ -313,6 +319,6 @@ tokens:
     # [secret] env: YASAKU_TOKENS_INTROSPECTION_CLIENT_SECRET
     clientSecret: ""
     # env: YASAKU_TOKENS_INTROSPECTION_MAX_PER_MINUTE
-    maxPerMinute: 0
+    maxPerMinute: 1200
   # [required, mode:cloud] env: YASAKU_TOKENS_ISSUER
   issuer: ""

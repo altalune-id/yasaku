@@ -233,6 +233,7 @@ func surfaceChains(
 		Console: slices.Concat(edge, []web.Middleware{
 			webmw.CSP(cspOptions(cfg)),
 			webmw.Recover(reporter.Unexpected, errTmpl),
+			consoleAnonLimit(cfg, newThrottle(cfg, kernel)),
 			crossOrigin(cfg.HTTP.BaseURL, slogger),
 			webmw.Session(webmw.SessionConfig{
 				Store:  kernel.Sessions,
@@ -247,15 +248,24 @@ func surfaceChains(
 			webhandlers.OnboardingGate(cfg.HTTP.BasePath, required),
 			webhandlers.WelcomeGate(cfg.HTTP.BasePath, cfg.Compliance.RequireAcceptance),
 		}),
-		Control: edge,
+		Control: slices.Concat(edge, []web.Middleware{
+			credentialGate(cfg, kernel, "resource_exhausted", nil, controlLimited),
+			webmw.Deadline(requestDeadline),
+			orgCharge(cfg, kernel),
+		}),
 		Data: slices.Concat(edge, []web.Middleware{
 			webmw.RecoverJSON(reporter.Unexpected),
+			credentialGate(cfg, kernel, apperror.CodeRateLimited, dataplaneLimitedBody, nil),
+			webmw.Deadline(requestDeadline),
 		}),
 		Ingest: slices.Concat(edge, []web.Middleware{
 			webmw.RecoverJSON(reporter.Unexpected),
 		}),
 		MCP: slices.Concat(edge, []web.Middleware{
 			webmw.RecoverJSON(reporter.Unexpected),
+			credentialGate(cfg, kernel, apperror.CodeRateLimited, mcpLimitedBody, nil),
+			webmw.Deadline(requestDeadline),
+			orgCharge(cfg, kernel),
 		}),
 	}
 }

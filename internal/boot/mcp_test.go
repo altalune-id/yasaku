@@ -79,6 +79,7 @@ func (i *tokenIssuer) mint(t *testing.T, audience string, scopes []string) strin
 type mcpOpts struct {
 	enabled bool
 	appsUI  bool
+	tune    func(*config.Config)
 }
 
 type mcpFixture struct {
@@ -103,6 +104,9 @@ func newMCPFixture(t *testing.T, opts mcpOpts) *mcpFixture {
 	introspection := tokens.IntrospectionConfig{ClientID: introspectorID, ClientSecret: introspectorSecret}
 	cfg.Tokens = tokens.Config{Issuer: issuer.url, Audience: controlAudience, Introspection: introspection}
 	cfg.MCP = config.MCPConfig{Enabled: opts.enabled, AppsUI: opts.appsUI, Audience: mcpAudience, Introspection: introspection}
+	if opts.tune != nil {
+		opts.tune(cfg)
+	}
 
 	seed, err := boot.BootServer(context.Background(), cfg, boot.WithOIDCHTTPClient(issuer.idp.Client()))
 	require.NoError(t, err)

@@ -14,6 +14,7 @@ import (
 	"altalune.id/yasaku/internal/apperror"
 	"altalune.id/yasaku/internal/limits"
 	"altalune.id/yasaku/internal/platform/audit"
+	"altalune.id/yasaku/internal/platform/ratelimit"
 	"altalune.id/yasaku/internal/platform/tenant"
 	"altalune.id/yasaku/mailer"
 	"altalune.id/yasaku/nanoid"
@@ -45,6 +46,7 @@ type SendWorkflow struct {
 	limits     Limiter
 	counter    MemberCounter
 	audit      Auditor
+	throttle   *ratelimit.Throttle
 	log        *slog.Logger
 	unexpected apperror.UnexpectedFunc
 }
@@ -126,6 +128,9 @@ func (w *SendWorkflow) Execute(ctx context.Context, req SendRequest) (*Invite, e
 		if err := w.checkSeats(ctx, tc.OrgID); err != nil {
 			return err
 		}
+		if err := w.checkCaps(ctx, tc.OrgID, inv.Email); err != nil {
+			return err
+		}
 		if err := w.invites.Save(ctx, inv); err != nil {
 			span.RecordError(err)
 			return w.unexpected(ctx, "invite.Send: save", fmt.Errorf("invite.Send: save: %w", err),
@@ -140,6 +145,7 @@ func (w *SendWorkflow) Execute(ctx context.Context, req SendRequest) (*Invite, e
 	if err != nil {
 		return nil, err
 	}
+	w.spendCaps(ctx, tc.OrgID, inv.Email)
 
 	msg := mailer.Message{
 		To:      inv.Email,
