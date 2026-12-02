@@ -48,7 +48,7 @@ type yasakuHarness struct {
 	user    *user.User
 	org     *org.Org
 	project *project.Project
-	live    authn.Chain
+	live    authn.Authenticator
 }
 
 func newYasakuCfg(t *testing.T) *config.Config {

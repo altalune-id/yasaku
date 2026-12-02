@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 	"altalune.id/yasaku/internal/limits"
 	"altalune.id/yasaku/internal/org"
 	"altalune.id/yasaku/internal/platform/authz"
+	"altalune.id/yasaku/internal/platform/ratelimit"
 	"altalune.id/yasaku/internal/platform/tenant"
 	"altalune.id/yasaku/internal/role"
 	"altalune.id/yasaku/internal/web"
@@ -109,6 +111,11 @@ func (h *InviteHandler) PostSend(w http.ResponseWriter, r *http.Request) {
 		}
 		if _, m, ok := h.roleRefusal(r, err); ok {
 			h.renderList(w, sc, m, ErrorRef(err))
+			return
+		}
+		if le, ok := ratelimit.AsLimitedError(err); ok {
+			w.Header().Set("Retry-After", strconv.Itoa(le.RetryAfterSeconds()))
+			h.ErrorPage(w, r, http.StatusTooManyRequests, pageTitle(r, "error_title.send_failed"), le.ToAppError().Message())
 			return
 		}
 		h.ErrorPage(w, r, http.StatusBadRequest, pageTitle(r, "error_title.send_failed"), err.Error())

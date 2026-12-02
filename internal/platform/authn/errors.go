@@ -79,7 +79,12 @@ func IsUnavailableError(err error) bool {
 // RefusedError signals a valid credential whose holder may not act, such as a suspended person; Chain passes it through unmasked.
 type RefusedError struct{ Cause error }
 
-func (e *RefusedError) Error() string { return "authn: refused: " + e.Cause.Error() }
+func (e *RefusedError) Error() string {
+	if e.Cause == nil {
+		return "authn: refused"
+	}
+	return "authn: refused: " + e.Cause.Error()
+}
 
 func (e *RefusedError) Unwrap() error { return e.Cause }
 

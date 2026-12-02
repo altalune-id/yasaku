@@ -11,6 +11,7 @@ import (
 	"altalune.id/yasaku/internal/apperror"
 	"altalune.id/yasaku/internal/org"
 	"altalune.id/yasaku/internal/platform/authz"
+	"altalune.id/yasaku/internal/platform/ratelimit"
 	"altalune.id/yasaku/internal/platform/session"
 	"altalune.id/yasaku/internal/platform/tenant"
 	"altalune.id/yasaku/internal/project"
@@ -112,7 +113,7 @@ func scopeToOrg(ctx context.Context, sc Scope, orgQuery string) (context.Context
 		return nil, session.Principal{}, err
 	}
 	if strings.TrimSpace(orgQuery) == "" && (p.ActiveOrgID != uuid.Nil || p.Source == session.SourceAPIKey) {
-		bound, err := sc.Authz.Bind(ctx, p, tenant.Context{OrgID: p.ActiveOrgID, UserID: p.UserID})
+		bound, err := bindTo(ctx, sc, p, p.ActiveOrgID, uuid.Nil)
 		return bound, p, err
 	}
 	candidates, err := targetOrgs(ctx, sc.Orgs, p)
@@ -127,7 +128,7 @@ func scopeToOrg(ctx context.Context, sc Scope, orgQuery string) (context.Context
 	if err != nil {
 		return nil, session.Principal{}, err
 	}
-	bound, err := sc.Authz.Bind(ctx, p, tenant.Context{OrgID: o.ID, UserID: p.UserID})
+	bound, err := bindTo(ctx, sc, p, o.ID, uuid.Nil)
 	return bound, p, err
 }
 
@@ -187,5 +188,15 @@ func scopeToResource(ctx context.Context, sc Scope, orgID, projectID, resourceID
 
 // SECURITY: the control plane's one bind; the resolver sets the caller's held set for orgID, so every gated service reads it.
 func bindTo(ctx context.Context, sc Scope, p session.Principal, orgID, projectID uuid.UUID) (context.Context, error) {
-	return sc.Authz.Bind(ctx, p, tenant.Context{OrgID: orgID, ProjectID: projectID, UserID: p.UserID})
+	bound, err := sc.Authz.Bind(ctx, p, tenant.Context{OrgID: orgID, ProjectID: projectID, UserID: p.UserID})
+	if err != nil {
+		return nil, err
+	}
+	// SECURITY: charged only once the bind admits the principal, and only in an org authentication did not already charge.
+	if orgID != session.PrincipalFrom(ctx).ActiveOrgID {
+		if err := ratelimit.ChargeOrg(bound, orgID); err != nil {
+			return nil, err
+		}
+	}
+	return bound, nil
 }

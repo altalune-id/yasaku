@@ -35,6 +35,7 @@ import (
 	"altalune.id/yasaku/internal/platform/notify"
 	"altalune.id/yasaku/internal/platform/outbox"
 	"altalune.id/yasaku/internal/platform/queue"
+	"altalune.id/yasaku/internal/platform/ratelimit/memory"
 	"altalune.id/yasaku/internal/platform/session"
 	"altalune.id/yasaku/internal/platform/tenant"
 	"altalune.id/yasaku/internal/platform/tokens"
@@ -187,22 +188,24 @@ func BootServer(ctx context.Context, cfg *config.Config, opts ...Option) (*Serve
 
 	outboxWaker := outbox.NewWaker()
 	kernel := &platform.Kernel{
-		Pool:        pool,
-		PgConn:      pgConn,
-		Log:         log,
-		Reporter:    reporter,
-		Sessions:    sessions,
-		Sealer:      sl,
-		Verifier:    verifier,
-		Mail:        mail,
-		AltAuth:     altAuth,
-		StateSecret: stateSecret,
-		Tracer:      tp.Tracer("altalune.id/yasaku"),
-		Meter:       mp.Meter("altalune.id/yasaku"),
-		Notify:      sinks,
-		Nano:        nanoid.New,
-		Caps:        caps,
-		Outbox:      outbox.WakeOnEnqueue(outbox.NewStore(cfg.DB, pool, pgConn), outboxWaker),
+		Pool:         pool,
+		PgConn:       pgConn,
+		Log:          log,
+		Reporter:     reporter,
+		Sessions:     sessions,
+		Sealer:       sl,
+		Verifier:     verifier,
+		Mail:         mail,
+		AltAuth:      altAuth,
+		StateSecret:  stateSecret,
+		Tracer:       tp.Tracer("altalune.id/yasaku"),
+		Meter:        mp.Meter("altalune.id/yasaku"),
+		Notify:       sinks,
+		Nano:         nanoid.New,
+		Caps:         caps,
+		Outbox:       outbox.WakeOnEnqueue(outbox.NewStore(cfg.DB, pool, pgConn), outboxWaker),
+		RateLimit:    memory.New(0, memory.WithLogger(log)),
+		AuthFailures: memory.New(0, memory.WithLogger(log), memory.WithFailOpen(), memory.WithName("ratelimit.authfail.janitor")),
 	}
 	for _, s := range sinks {
 		if c, ok := s.(io.Closer); ok {
@@ -269,6 +272,8 @@ func BootServer(ctx context.Context, cfg *config.Config, opts ...Option) (*Serve
 
 	sup := worker.New(log)
 	sup.Register(svcs.APIKeyUsage)
+	sup.Register(kernel.RateLimit)
+	sup.Register(kernel.AuthFailures)
 	dispatch := o.dispatch
 	if dispatch.IdlePoll <= 0 {
 		dispatch.IdlePoll = cfg.Outbox.IdlePoll

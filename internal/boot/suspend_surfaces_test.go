@@ -139,3 +139,18 @@ func requireBareChallenge(t *testing.T, header, surface string) {
 	assert.Contains(t, header, "resource_metadata=", surface)
 	assert.NotContains(t, header, "error=", surface)
 }
+
+// SECURITY: a real key whose creator is suspended gets the masked 401 but spends no IP budget, so one suspended tenant cannot throttle a shared egress IP.
+func TestSuspendedCreatorKeySpendsNoIPBudget(t *testing.T) {
+	c := newCanSurfaces(t)
+	_, orgKey, err := c.srv.APIKeys.MintOrg(fakes.Owner(t.Context(), tenant.Context{OrgID: c.org.ID, UserID: c.owner}), "ci",
+		[]string{authn.ScopeYasakuRead}, apikey.ProjectGrant{All: true}, new(time.Now().Add(time.Hour)))
+	require.NoError(t, err)
+	require.NoError(t, c.srv.Users.Suspend(staffCtx(t, c), c.owner))
+
+	list := yasakuv1connect.WalletServiceListWalletsProcedure
+	for i := range failedCredentialBudget + 5 {
+		require.Equal(t, http.StatusUnauthorized, c.rpc(t, orgKey, list, map[string]any{}).Code, "attempt %d", i+1)
+	}
+	assert.Equal(t, http.StatusUnauthorized, c.rpc(t, forgedJWT, list, map[string]any{}).Code, "the IP's budget is untouched")
+}

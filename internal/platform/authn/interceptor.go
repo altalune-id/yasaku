@@ -16,7 +16,7 @@ type ScopeTable map[string]string
 const SessionOnly = "session-only"
 
 // Interceptor authenticates the credential and enforces the scope table on every credential but a session. SECURITY: a procedure absent from the table is denied, so a new RPC fails closed.
-func Interceptor(c Chain, table ScopeTable) connect.UnaryInterceptorFunc {
+func Interceptor(c Authenticator, table ScopeTable) connect.UnaryInterceptorFunc {
 	return func(next connect.UnaryFunc) connect.UnaryFunc {
 		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
 			raw := CredentialFromHeader(req.Header())

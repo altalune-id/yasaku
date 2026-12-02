@@ -44,6 +44,7 @@ func newSmokeCfg(t *testing.T) *config.Config {
 			Driver: "console",
 			From:   "no-reply@example.com",
 		},
+		RateLimit: config.RateLimitConfig{Enabled: true},
 	}
 }
 

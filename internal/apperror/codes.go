@@ -188,4 +188,6 @@ const (
 	CodeSupportReadOnly       = "SUP004"
 
 	CodeDataWipeConfirmMismatch = "DAT001"
+
+	CodeRateLimited = "RTL001"
 )

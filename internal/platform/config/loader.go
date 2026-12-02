@@ -88,6 +88,7 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("mode", string(ModeSelfhosted))
 
 	v.SetDefault("http.addr", ":5150")
+	v.SetDefault("http.trustedProxyHops", 0)
 	v.SetDefault("http.csp.enabled", true)
 	v.SetDefault("http.csp.reportOnly", false)
 
@@ -116,6 +117,8 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("api.openapi.requireBasicAuth", true)
 
 	v.SetDefault("dataplane.enabled", true)
+
+	v.SetDefault("rateLimit.enabled", true)
 
 	v.SetDefault("session.path", filepath.Join(homeDir(), ".yasaku", "session.json"))
 
@@ -151,7 +154,7 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("i18n.defaultLocale", "en-US")
 
 	v.SetDefault("tokens.clockSkew", "60s")
-	v.SetDefault("tokens.introspection.maxPerMinute", 0)
+	v.SetDefault("tokens.introspection.maxPerMinute", 1200)
 }
 
 // Defaults returns a Config with the seeded defaults materialised as a typed value.

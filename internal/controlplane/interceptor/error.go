@@ -3,11 +3,13 @@ package interceptor
 import (
 	"context"
 	"errors"
+	"strconv"
 
 	"connectrpc.com/connect"
 
 	apperrorv1 "altalune.id/yasaku/gen/go/apperror/v1"
 	"altalune.id/yasaku/internal/apperror"
+	"altalune.id/yasaku/internal/platform/ratelimit"
 )
 
 // Wrap converts errors from inner handlers into the canonical connect.Error envelope.
@@ -46,6 +48,9 @@ func Translate(ctx context.Context, err error, unexpected apperror.UnexpectedFun
 		if det, derr := connect.NewErrorDetail(up); derr == nil {
 			cerr.AddDetail(det)
 		}
+	}
+	if le, ok := ratelimit.AsLimitedError(err); ok {
+		cerr.Meta().Set("Retry-After", strconv.Itoa(le.RetryAfterSeconds()))
 	}
 	var inner *connect.Error
 	if errors.As(err, &inner) {
