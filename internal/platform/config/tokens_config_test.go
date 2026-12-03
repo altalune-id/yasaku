@@ -74,6 +74,26 @@ func TestHTTP_TrustedProxyHopsDefaultsToZeroAndRejectsNegative(t *testing.T) {
 	}
 }
 
+func TestHTTP_ClientIPHeaderFromEnvAndValidated(t *testing.T) {
+	if Defaults().HTTP.ClientIPHeader != "" {
+		t.Fatal("http.clientIPHeader must default to empty")
+	}
+	t.Setenv("YASAKU_HTTP_CLIENT_IP_HEADER", "X-Real-Ip")
+	cfg, err := Load("")
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	if cfg.HTTP.ClientIPHeader != "X-Real-Ip" {
+		t.Fatalf("http.clientIPHeader = %q, want X-Real-Ip", cfg.HTTP.ClientIPHeader)
+	}
+	for _, bad := range []string{"X Real Ip", "X-Real-Ip:", "X-Real-Ip\n"} {
+		t.Setenv("YASAKU_HTTP_CLIENT_IP_HEADER", bad)
+		if _, err := Load(""); err == nil {
+			t.Fatalf("http.clientIPHeader %q must be refused", bad)
+		}
+	}
+}
+
 func TestRateLimit_EnabledByDefault(t *testing.T) {
 	if !Defaults().RateLimit.Enabled {
 		t.Fatal("rateLimit.enabled defaults to false")

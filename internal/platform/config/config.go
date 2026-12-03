@@ -110,6 +110,8 @@ type HTTPConfig struct {
 	CSP          CSPConfig `yaml:"csp"          mapstructure:"csp"`
 	// TrustedProxyHops is how many proxies that append to X-Forwarded-For sit in front of yasaku; 0 keys rate limits on RemoteAddr.
 	TrustedProxyHops int `yaml:"trustedProxyHops" mapstructure:"trustedProxyHops" awareness:"required" validate:"gte=0"`
+	// ClientIPHeader names a header the edge overwrites with the client IP; when a request carries a valid IP there it keys rate limits ahead of trustedProxyHops.
+	ClientIPHeader string `yaml:"clientIPHeader" mapstructure:"clientIPHeader"`
 }
 
 // CSPConfig configures the Content-Security-Policy response header.
@@ -320,6 +322,9 @@ func validateInvariants(c *Config) error {
 	if err := validateMCP(c); err != nil {
 		return err
 	}
+	if err := validateClientIPHeader(c); err != nil {
+		return err
+	}
 	if err := validateQueueNeedsURL(c); err != nil {
 		return err
 	}
@@ -389,6 +394,14 @@ func validateCloudDBDriver(c *Config) error {
 func validateCloudGenesisEmail(c *Config) error {
 	if c.Genesis.Email == "" {
 		return errors.New("config: mode=cloud requires genesis.email — first-boot admin identity, matched against OIDC subject email (set YASAKU_GENESIS_EMAIL)")
+	}
+	return nil
+}
+
+func validateClientIPHeader(c *Config) error {
+	const tchar = "!#$%&'*+-.^_`|~0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+	if strings.Trim(c.HTTP.ClientIPHeader, tchar) != "" {
+		return fmt.Errorf("config: http.clientIPHeader %q is not a valid HTTP header name (set YASAKU_HTTP_CLIENT_IP_HEADER)", c.HTTP.ClientIPHeader)
 	}
 	return nil
 }

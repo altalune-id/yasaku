@@ -131,6 +131,7 @@ one account once and never overwrite it. Boot writes nothing — it reconciles t
 | Key                     | Default | Awareness  | Meaning                                                                                                                                                                                                                                |
 | ----------------------- | ------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `http.trustedProxyHops` | `0`     | `required` | How many proxies that append to `X-Forwarded-For` sit in front of the server; rate limits key on that entry from the right, else the connection address. Too high lets a client spoof its IP; too low puts every client in one bucket. |
+| `http.clientIPHeader`   | `""`    |            | A header the edge overwrites with the client IP (`X-Real-Ip` on Railway); a valid IP there keys rate limits ahead of `http.trustedProxyHops`. Set it only when the edge overwrites a client-sent value. |
 | `rateLimit.enabled`     | `true`  | `-`        | Every rate limit. Off, no rule refuses a call; for a self-hosted instance behind its own limits.                                                                                                                                       |
 
 Rules and budgets: [`platform`](../platform/README.md#rate-limits).

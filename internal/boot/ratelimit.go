@@ -55,13 +55,14 @@ func credentialGate(cfg *config.Config, kernel *platform.Kernel, code string, bo
 		return func(next http.Handler) http.Handler { return next }
 	}
 	return webmw.CredentialGate{
-		Limiter: kernel.AuthFailures,
-		Rule:    authFailRule(),
-		Hops:    cfg.HTTP.TrustedProxyHops,
-		Code:    code,
-		Body:    body,
-		Refuse:  refuse,
-		Log:     kernel.Log,
+		Limiter:        kernel.AuthFailures,
+		Rule:           authFailRule(),
+		ClientIPHeader: cfg.HTTP.ClientIPHeader,
+		Hops:           cfg.HTTP.TrustedProxyHops,
+		Code:           code,
+		Body:           body,
+		Refuse:         refuse,
+		Log:            kernel.Log,
 	}.Wrap
 }
 
@@ -104,7 +105,7 @@ func consoleAnonLimit(cfg *config.Config, throttle *ratelimit.Throttle) web.Midd
 				next.ServeHTTP(w, r)
 				return
 			}
-			err := throttle.Spend(r.Context(), consoleAnonRule(), ratelimit.IPSubject(web.ClientIP(r, cfg.HTTP.TrustedProxyHops)))
+			err := throttle.Spend(r.Context(), consoleAnonRule(), ratelimit.IPSubject(web.ClientIP(r, cfg.HTTP.ClientIPHeader, cfg.HTTP.TrustedProxyHops)))
 			le, ok := ratelimit.AsLimitedError(err)
 			if !ok {
 				next.ServeHTTP(w, r)

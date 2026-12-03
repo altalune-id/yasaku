@@ -98,6 +98,7 @@ func TestWalkEnvKeys_IncludesKnownLeaves(t *testing.T) {
 		{"YASAKU_HTTP_ADDR", "http.addr", "string"},
 		{"YASAKU_HTTP_BASE_URL", "http.baseURL", "string"},
 		{"YASAKU_HTTP_STATE_SECRET", "http.stateSecret", "string"},
+		{"YASAKU_HTTP_CLIENT_IP_HEADER", "http.clientIPHeader", "string"},
 		{"YASAKU_TELEMETRY_OTLP_ENDPOINT", "telemetry.otlp.endpoint", "string"},
 		{"YASAKU_TOKENS_CLOCK_SKEW", "tokens.clockSkew", "duration"},
 		{"YASAKU_TOKENS_INTROSPECTION_CLIENT_SECRET", "tokens.introspection.clientSecret", "string"},

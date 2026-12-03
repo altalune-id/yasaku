@@ -75,6 +75,33 @@ func TestCredentialGate_NoCredentialPassesThrough(t *testing.T) {
 	}
 }
 
+// SECURITY: a configured client-IP header keys the bucket ahead of X-Forwarded-For.
+func TestCredentialGate_ClientIPHeaderKeysBucket(t *testing.T) {
+	h := middleware.CredentialGate{
+		Limiter:        memory.New(0),
+		Rule:           ratelimit.Rule{Name: "auth-fail-ip", Rate: 1, Per: time.Minute, Burst: 1},
+		ClientIPHeader: "X-Real-Ip",
+		Hops:           1,
+		Code:           "rate_limited",
+	}.Wrap(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ratelimit.NoteFailedCredential(r.Context())
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	byRealIP := func(ip string) int {
+		req := httptest.NewRequest(http.MethodGet, "/api/x", nil)
+		req.RemoteAddr = "10.0.0.1:443"
+		req.Header.Set("Authorization", "Bearer forged")
+		req.Header.Set("X-Forwarded-For", "203.0.113.1")
+		req.Header.Set("X-Real-Ip", ip)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	require.Equal(t, http.StatusUnauthorized, byRealIP("198.51.100.1"))
+	require.Equal(t, http.StatusTooManyRequests, byRealIP("198.51.100.1"))
+	require.Equal(t, http.StatusUnauthorized, byRealIP("198.51.100.2"), "another client behind the same proxy keeps its budget")
+}
+
 // SECURITY: behind one trusted proxy the forwarded client IP keys the bucket, so tenants behind the proxy do not share one.
 func TestRateLimit_DistinctClientIPsSeparateBuckets(t *testing.T) {
 	calls := 0
