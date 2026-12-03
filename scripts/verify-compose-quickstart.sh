@@ -14,7 +14,7 @@ cleanup() {
 trap cleanup EXIT
 
 cp "$root/compose.yaml" compose.yaml
-cp "$root/example.env" .env
+cp "$root/compose.env.example" .env
 echo "YASAKU_HTTP_STATE_SECRET=$(openssl rand -hex 32)" >> .env
 echo "YASAKU_SECURITY_ENCRYPTION_KEY=$(openssl rand -hex 32)" >> .env
 perl -pi -e "s/^YASAKU_GENESIS_PASSWORD=\$/YASAKU_GENESIS_PASSWORD=quickstart-check/; s/^YASAKU_VERSION=.*/YASAKU_VERSION=${tag}/" .env

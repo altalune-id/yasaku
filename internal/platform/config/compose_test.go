@@ -25,7 +25,7 @@ func TestCompose_KeysAreConfigKeys(t *testing.T) {
 		known[k.Key] = true
 	}
 	keyRef := regexp.MustCompile(EnvPrefix + `_[A-Z0-9_]+`)
-	for _, name := range []string{"compose.yaml", "example.env"} {
+	for _, name := range []string{"compose.yaml", "compose.env.example"} {
 		for _, key := range keyRef.FindAllString(readRepoFile(t, name), -1) {
 			if !known[key] {
 				t.Errorf("%s names %s, which is not a config key", name, key)
@@ -52,7 +52,7 @@ func TestCompose_DefaultsPassValidation(t *testing.T) {
 	}
 	ref := regexp.MustCompile(`\$\{(\w+)(?::([-?])([^}]*))?\}`)
 	envFile := map[string]string{}
-	for line := range strings.Lines(readRepoFile(t, "example.env")) {
+	for line := range strings.Lines(readRepoFile(t, "compose.env.example")) {
 		if k, v, ok := strings.Cut(strings.TrimSpace(line), "="); ok && !strings.HasPrefix(k, "#") {
 			envFile[k] = v
 		}

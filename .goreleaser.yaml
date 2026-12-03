@@ -104,5 +104,5 @@ release:
   prerelease: auto
   extra_files:
     - glob: ./compose.yaml
-    - glob: ./example.env
+    - glob: ./compose.env.example
     - glob: ./docs/install-with-ai.md

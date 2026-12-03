@@ -6,7 +6,7 @@ exit codes: [`cli`](../cli/README.md). Task recipes: [`howto/`](../howto/README.
 ## Docker
 
 Self-hosting with Docker Compose, one container or the binary: the [README](../../README.md#quick-start).
-`compose.yaml` and `example.env` are attached to every release. `make docker` builds `yasaku:dev`
+`compose.yaml` and `compose.env.example` are attached to every release. `make docker` builds `yasaku:dev`
 from source.
 
 | Tag                                      | Source                               | Built by                    |
