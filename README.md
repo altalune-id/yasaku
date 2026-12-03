@@ -1,4 +1,8 @@
-# <img src="internal/web/static/yasaku-mark-16.svg" width="36" alt=""> yasaku
+<div align="center">
+
+<img src="internal/web/static/yasaku-mark-16.svg" width="72" alt="Yasaku logo">
+
+# Yasaku
 
 [![CI](https://github.com/altalune-id/yasaku/actions/workflows/ci.yml/badge.svg)](https://github.com/altalune-id/yasaku/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/altalune-id/yasaku/actions/workflows/codeql.yml/badge.svg)](https://github.com/altalune-id/yasaku/actions/workflows/codeql.yml)
@@ -11,9 +15,11 @@ Personal cashflow tracking that closes the books on your payday, not the calenda
 
 [Website](https://altalune.id/yasaku) · [Releases](https://github.com/altalune-id/yasaku/releases) · [Docs](docs/README.md)
 
+</div>
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshot-dark.png">
-  <img alt="yasaku Reports page: spending by category and the month’s net" src="docs/assets/screenshot-light.png">
+  <img alt="Yasaku Reports page: spending by category and the month’s net" src="docs/assets/screenshot-light.png">
 </picture>
 
 ## Features
@@ -23,7 +29,7 @@ Personal cashflow tracking that closes the books on your payday, not the calenda
 - **Projects**: one account keeps several separate ledgers.
 - **Your AI**: an MCP server lets Claude, ChatGPT or any MCP client record and report for you.
 - **API and CLI**: a Connect-RPC API with scoped API keys, and the `yasaku` CLI.
-- **Google Sheets mirror**: optional one-way sync through [opensheet](https://github.com/altalune-id/opensheet).
+- **Google Sheets mirror**: optional one-way sync through [OpenSheet](https://github.com/altalune-id/opensheet).
 
 ## Quick start
 
@@ -53,7 +59,7 @@ docker compose logs yasaku | grep -o 'http[^"]*onboard?token=[^"]*'
 ```
 
 After that, sign in at <http://localhost:5150>. Keep `.env` safe: the
-encryption key in it must never change. yasaku listens on localhost only; to reach it from other
+encryption key in it must never change. Yasaku listens on localhost only; to reach it from other
 machines, put an HTTPS reverse proxy in front and set `YASAKU_HTTP_BASE_URL`.
 
 ### Set up with an AI agent
@@ -61,7 +67,7 @@ machines, put an HTTPS reverse proxy in front and set `YASAKU_HTTP_BASE_URL`.
 Paste this into Claude Code, Codex, Cursor or another coding agent:
 
 ```text
-Set up yasaku on this machine with Docker Compose.
+Set up Yasaku on this machine with Docker Compose.
 Fetch and follow https://github.com/altalune-id/yasaku/releases/latest/download/install-with-ai.md
 Ask me before installing software, changing ports or writing files outside ./yasaku.
 Generate the secrets locally, never print them, and never overwrite an existing .env.
@@ -128,7 +134,7 @@ Without OIDC only the first admin signs in, and invites stay off. The compose st
 its own Postgres as superuser with row-level security off, so tenant isolation rests on the app's
 checks; a shared instance should use the role setup in [deployment](docs/deployment/README.md#postgres). Every key, its default and when
 it is safe to change: [config](docs/config/README.md). Production, Postgres roles and backups:
-[deployment](docs/deployment/README.md) and [yasaku deployment](docs/deployment/yasaku.md).
+[deployment](docs/deployment/README.md) and [Yasaku deployment](docs/deployment/yasaku.md).
 
 ## Contributing
 
