@@ -114,6 +114,8 @@ http:
   basePath: ""
   # [required] env: YASAKU_HTTP_BASE_URL
   baseURL: ""
+  # env: YASAKU_HTTP_CLIENT_IP_HEADER
+  clientIPHeader: ""
   # env: YASAKU_HTTP_COOKIE_SECURE
   cookieSecure: ""
   csp:

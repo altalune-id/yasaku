@@ -20,10 +20,11 @@ type Spender interface {
 
 // CredentialGate refuses a client IP whose failed credentials ran out, before it reaches authentication. SECURITY: every request carrying a credential holds one token while in flight and gets it back unless authentication noted a failure through ratelimit.NoteFailedCredential or the caller hung up, so parallel guesses cannot overshoot and a valid caller spends nothing.
 type CredentialGate struct {
-	Limiter Spender
-	Rule    ratelimit.Rule
-	Hops    int
-	Code    string
+	Limiter        Spender
+	Rule           ratelimit.Rule
+	ClientIPHeader string
+	Hops           int
+	Code           string
 	// Body, when set, is the JSON a refusal writes instead of {code, message}.
 	Body func(le *ratelimit.LimitedError) any
 	// Refuse, when set, writes the whole refusal instead, such as an error in the caller's RPC protocol.
@@ -42,7 +43,7 @@ func (g CredentialGate) Wrap(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		ip := web.ClientIP(r, g.Hops)
+		ip := web.ClientIP(r, g.ClientIPHeader, g.Hops)
 		key := ratelimit.Key(g.Rule, ratelimit.IPSubject(ip))
 		res, err := g.Limiter.Allow(r.Context(), key, g.Rule)
 		if err != nil {

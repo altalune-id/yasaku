@@ -155,6 +155,38 @@ func TestConsole_SpoofedForwardedForDoesNotBypass(t *testing.T) {
 	assert.NotEqual(t, http.StatusTooManyRequests, consoleGet(f, "/login", "203.0.113.9, 198.51.100.7").Code, "another client behind the proxy keeps its budget")
 }
 
+// SECURITY: http.clientIPHeader reaches the console limiter and the credential gate; X-Forwarded-For no longer keys either.
+func TestRateLimit_ClientIPHeaderKeysBuckets(t *testing.T) {
+	f := newMCPFixture(t, mcpOpts{enabled: true, tune: func(c *config.Config) {
+		c.HTTP.ClientIPHeader = "X-Real-Ip"
+		c.HTTP.TrustedProxyHops = 1
+	}})
+	send := func(method, path, credential, realIP string) int {
+		req := httptest.NewRequest(method, path, strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Accept", mcpProtocolHeader)
+		req.Header.Set("X-Forwarded-For", "203.0.113.9")
+		req.Header.Set("X-Real-Ip", realIP)
+		if credential != "" {
+			req.Header.Set("Authorization", "Bearer "+credential)
+		}
+		rec := httptest.NewRecorder()
+		f.srv.Web.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	for i := range consoleBurst {
+		require.NotEqual(t, http.StatusTooManyRequests, send(http.MethodGet, "/login", "", "198.51.100.1"), "console %d", i+1)
+	}
+	assert.Equal(t, http.StatusTooManyRequests, send(http.MethodGet, "/login", "", "198.51.100.1"))
+	assert.NotEqual(t, http.StatusTooManyRequests, send(http.MethodGet, "/login", "", "198.51.100.2"), "console: another client keeps its budget")
+
+	for i := range failedCredentialBudget {
+		require.Equal(t, http.StatusUnauthorized, send(http.MethodPost, mcpPath, forgedJWT, "198.51.100.3"), "mcp %d", i+1)
+	}
+	assert.Equal(t, http.StatusTooManyRequests, send(http.MethodPost, mcpPath, forgedJWT, "198.51.100.3"))
+	assert.Equal(t, http.StatusUnauthorized, send(http.MethodPost, mcpPath, forgedJWT, "198.51.100.4"), "gate: another client keeps its budget")
+}
+
 func TestRateLimit_DisabledRefusesNothing(t *testing.T) {
 	f := newMCPFixture(t, mcpOpts{enabled: true, tune: func(c *config.Config) { c.RateLimit.Enabled = false }})
 	for i := range 2 * failedCredentialBudget {

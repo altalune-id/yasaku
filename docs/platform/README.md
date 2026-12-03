@@ -183,8 +183,8 @@ every rule below off.
 | `invite-org`       | org                           | 20 per 24 hours          | `invite.SendWorkflow`                                      |
 | `invite-recipient` | org and address, plus tag cut | 5 per 24 hours           | `invite.SendWorkflow`                                      |
 
-The client IP is the `http.trustedProxyHops`-th `X-Forwarded-For` entry from the right, else
-the connection address; an IPv6 client is keyed by its /64. `auth-fail-ip` lives in its own
+The client IP is the IP in the `http.clientIPHeader` header when set, else the
+`http.trustedProxyHops`-th `X-Forwarded-For` entry from the right, else the connection address; an IPv6 client is keyed by its /64. `auth-fail-ip` lives in its own
 store, `Kernel.AuthFailures`, which lets a new key through when full. Every request carrying a
 credential in `Authorization` or `X-API-Key` holds one token while in flight and gets it back
 unless the request ended refused: a bad credential, an outage, a suspended person or a rate-limit

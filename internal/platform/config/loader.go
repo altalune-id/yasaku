@@ -89,6 +89,7 @@ func setDefaults(v *viper.Viper) {
 
 	v.SetDefault("http.addr", ":5150")
 	v.SetDefault("http.trustedProxyHops", 0)
+	v.SetDefault("http.clientIPHeader", "")
 	v.SetDefault("http.csp.enabled", true)
 	v.SetDefault("http.csp.reportOnly", false)
 
