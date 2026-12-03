@@ -25,7 +25,7 @@ depguard rule: stdlib and the MCP Go SDK only.
 | [`mcp`](docs/mcp/README.md)                                     | the MCP surface — mount, auth, adding a tool, the Apps UI                               |
 | [`cli`](docs/cli/README.md)                                     | command tree, exit codes, output envelopes                                              |
 | [`GLOSSARY.md`](GLOSSARY.md)                                    | canonical terms — check here before inventing a synonym                                 |
-| [`README.md`](README.md) · [`CONTRIBUTING.md`](CONTRIBUTING.md) | layout, config, docker, releasing · TDD, commits, signing                               |
+| [`README.md`](README.md) · [`CONTRIBUTING.md`](CONTRIBUTING.md) | install, upgrade, config · layout, dev setup, TDD, commits, signing, releasing          |
 
 ## Skills
 
