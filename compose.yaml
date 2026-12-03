@@ -10,6 +10,7 @@ services:
     environment:
       YASAKU_MODE: selfhosted
       YASAKU_HTTP_ADDR: 0.0.0.0:5150
+      YASAKU_HTTP_BASE_URL: ${YASAKU_HTTP_BASE_URL:-http://localhost:5150}
       YASAKU_HTTP_STATE_SECRET: ${YASAKU_HTTP_STATE_SECRET:?missing in .env, see the quick start}
       YASAKU_SECURITY_ENCRYPTION_KEY: ${YASAKU_SECURITY_ENCRYPTION_KEY:?missing in .env, see the quick start}
       YASAKU_GENESIS_PASSWORD: ${YASAKU_GENESIS_PASSWORD:?set it in .env}

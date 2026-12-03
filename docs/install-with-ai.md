@@ -41,7 +41,11 @@ them too.
    2. `curl -fsS http://localhost:5150/healthz` succeeds (use the chosen port).
    3. If not, read `docker compose logs yasaku --tail=50` and fix what the error names. A line
       starting `config:` names the missing key.
-7. Report to the user: the URL `http://localhost:5150`, the admin email, where `.env` is, that `.env`
+7. Get the one-time setup link with
+   `docker compose logs yasaku | grep -o 'http[^"]*onboard?token=[^"]*'`. Give it to the user: they open
+   it and create the admin with the same email and password as in `.env`. Do not complete it for
+   them.
+8. Report to the user: the URL `http://localhost:5150`, the admin email, where `.env` is, that `.env`
    must be backed up, and how to stop (`docker compose down`) and upgrade
    (`docker compose pull && docker compose up -d`).
 

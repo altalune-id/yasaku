@@ -1,4 +1,4 @@
-# yasaku
+# <img src="internal/web/static/yasaku-mark-16.svg" width="36" alt=""> yasaku
 
 [![CI](https://github.com/altalune-id/yasaku/actions/workflows/ci.yml/badge.svg)](https://github.com/altalune-id/yasaku/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/altalune-id/yasaku/actions/workflows/codeql.yml/badge.svg)](https://github.com/altalune-id/yasaku/actions/workflows/codeql.yml)
@@ -10,6 +10,11 @@
 Personal cashflow tracking that closes the books on your payday, not the calendar month.
 
 [Website](https://altalune.id/yasaku) · [Releases](https://github.com/altalune-id/yasaku/releases) · [Docs](docs/README.md)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshot-dark.png">
+  <img alt="yasaku Reports page: spending by category and the month’s net" src="docs/assets/screenshot-light.png">
+</picture>
 
 ## Features
 
@@ -40,7 +45,14 @@ Open `.env`, set `YASAKU_GENESIS_EMAIL` and `YASAKU_GENESIS_PASSWORD`, then star
 docker compose up -d
 ```
 
-Open <http://localhost:5150> and sign in with that email and password. Keep `.env` safe: the
+Open the one-time setup link it prints, and create the admin with the same email and password as
+in `.env`:
+
+```bash
+docker compose logs yasaku | grep -o 'http[^"]*onboard?token=[^"]*'
+```
+
+After that, sign in at <http://localhost:5150>. Keep `.env` safe: the
 encryption key in it must never change. yasaku listens on localhost only; to reach it from other
 machines, put an HTTPS reverse proxy in front and set `YASAKU_HTTP_BASE_URL`.
 
