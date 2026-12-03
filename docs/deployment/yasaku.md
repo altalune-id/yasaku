@@ -156,6 +156,18 @@ Keys: `user.orgs_created`, `user.orgs_joined`, `org.members`, `org.projects`, `o
 Invites need OIDC. Without `oidc.issuer` only the genesis user and password-set users sign in, and
 the invite form stays hidden. Set `YASAKU_OIDC_ISSUER` before adding people.
 
+| Mode                | Sign-in path                                  | Behavior                                                                                     |
+| ------------------- | --------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Selfhosted, no OIDC | Local `/login` (genesis + password-set users) | Works. No invites, no T&C step.                                                              |
+| Selfhosted, no OIDC | `POST /orgs/{slug}/invites`                   | Blocked with 409; invites banner shown, form hidden.                                         |
+| Selfhosted + OIDC   | Uninvited OIDC sign-in                        | Rejected before persistence; renders a 403 "not invited" page.                               |
+| Selfhosted + OIDC   | Invited OIDC sign-in                          | User created, membership from invite, `/welcome` (T&C), then dashboard.                      |
+| Cloud (OIDC forced) | Invited OIDC sign-in                          | Same as selfhosted + OIDC invited.                                                           |
+| Cloud (OIDC forced) | Uninvited OIDC sign-in                        | User created, no silent org, redirect to `/signup/complete` to name the org + first project. |
+
+Invite issuance requires `mode=cloud` or `oidc.issuer` set. `/signup/complete` runs only in cloud
+mode; the T&C checkbox appears when `compliance.requireAcceptance=true`.
+
 ## Backups
 
 The privacy policy and the wipe dialog state that deleted data leaves the backups within
@@ -167,7 +179,7 @@ change the constant and the privacy policy together.
 The queue is off by default, so jobs run inline. To run against NATS:
 
 ```bash
-podman compose up -d nats   # or: docker compose up -d nats
+podman compose -f compose.dev.yaml up -d nats   # or: docker compose -f compose.dev.yaml up -d nats
 YASAKU_QUEUE_ENABLED=true YASAKU_QUEUE_URL=nats://127.0.0.1:4222 YASAKU_QUEUE_TOKEN=yasaku-dev make dev
-podman compose rm -sf nats && rm -rf docker/data/nats
+podman compose -f compose.dev.yaml rm -sf nats && rm -rf docker/data/nats
 ```

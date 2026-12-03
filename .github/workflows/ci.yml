@@ -222,12 +222,43 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
       - uses: goreleaser/goreleaser-action@v7
         with:
           version: '~> v2'
           args: check
         env:
           GHCR_OWNER: ${{ github.repository_owner }}
+      - name: Snapshot release (binaries and images, nothing published)
+        uses: goreleaser/goreleaser-action@v7
+        with:
+          version: '~> v2'
+          args: release --snapshot --clean --skip=sign,sbom
+        env:
+          GHCR_OWNER: ${{ github.repository_owner }}
+          GOTOOLCHAIN: local
+
+  compose-quickstart:
+    needs: lint-gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Build the release binary
+        run: CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o dist-image/linux/amd64/yasaku ./cmd/yasaku
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: dist-image
+          file: Dockerfile.release
+          load: true
+          platforms: linux/amd64
+          tags: ghcr.io/altalune-id/yasaku:quickstart
+      - name: README quick start turns healthy
+        run: bash scripts/verify-compose-quickstart.sh quickstart
 
   # Build the container image without pushing.
   docker-build:

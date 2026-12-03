@@ -4,9 +4,6 @@ on:
   push:
     tags:
       - 'v*.*.*'
-  release:
-    types: [published]
-  workflow_dispatch:
 
 permissions:
   contents: write
@@ -19,6 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       GHCR_OWNER: ${{ github.repository_owner }}
+      GOTOOLCHAIN: local
     steps:
       - uses: actions/checkout@v7
         with:
@@ -26,6 +24,11 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
+      - name: example.env pins this release line
+        if: ${{ !contains(github.ref_name, '-') }}
+        run: |
+          want="$(echo "${GITHUB_REF_NAME#v}" | cut -d. -f1,2)"
+          grep -qx "YASAKU_VERSION=${want}" example.env || { echo "example.env must set YASAKU_VERSION=${want}"; exit 1; }
 
       - uses: docker/setup-qemu-action@v4
       - uses: docker/setup-buildx-action@v4
