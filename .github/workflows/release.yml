@@ -54,3 +54,35 @@ jobs:
         uses: actions/attest-build-provenance@v4
         with:
           subject-path: 'dist/yasaku_*.tar.gz'
+
+  deploy:
+    needs: goreleaser
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    environment: prod
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: deploy-prod
+      cancel-in-progress: false
+    steps:
+      - name: Skip when no deploy target is set
+        if: ${{ vars.DEPLOY_TARGET == '' }}
+        run: echo "::notice::DEPLOY_TARGET is not set on the prod environment; nothing deployed"
+      - uses: actions/checkout@v7
+        if: ${{ vars.DEPLOY_TARGET != '' }}
+      - uses: aws-actions/configure-aws-credentials@v6
+        if: ${{ vars.DEPLOY_TARGET == 'ecs' }}
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Deploy ${{ github.ref_name }}
+        if: ${{ vars.DEPLOY_TARGET != '' }}
+        env:
+          DEPLOY_TARGET: ${{ vars.DEPLOY_TARGET }}
+          SERVICE: ${{ vars.DEPLOY_SERVICE || 'yasaku' }}
+          IMAGE: ghcr.io/${{ github.repository_owner }}/yasaku
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
+        run: bash scripts/deploy/deploy.sh "$SERVICE" "$IMAGE:${GITHUB_REF_NAME#v}"

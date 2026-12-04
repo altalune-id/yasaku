@@ -112,6 +112,23 @@ Prereleases (`v0.2.0-rc.1`) are marked by `prerelease: auto` and get no `:latest
 `:<major>.<minor>` tag. Never re-tag or delete a published version: the module proxy keeps the
 original. Ship a fix in a new version with a `retract` directive in `go.mod`.
 
+### Deploy
+
+After a release (not a prerelease), the `deploy` job in `release.yml` points the running service at
+`:<version>`. It runs in the GitHub environment `prod` and does nothing until that environment sets
+`DEPLOY_TARGET`. `scripts/deploy/deploy.sh <service> <image:tag>` runs the matching adapter, so it
+also works by hand.
+
+| `DEPLOY_TARGET` | Environment variables                                         | Environment secrets |
+| --------------- | ------------------------------------------------------------- | ------------------- |
+| `railway`       | `DEPLOY_SERVICE` (optional, default the app name)             | `RAILWAY_TOKEN`     |
+| `ecs`           | `AWS_ROLE_ARN`, `AWS_REGION`, `ECS_CLUSTER`, `DEPLOY_SERVICE` | none                |
+
+`RAILWAY_TOKEN` is a Railway project token for the target project and environment. The ECS role
+trusts GitHub OIDC for this repository and may describe and update the service and register task
+definitions. The deploy changes only the image: variables and secrets stay with the platform.
+Another stage, such as `dev` following `main`, is a second job with its own GitHub environment.
+
 ## Adding a domain module
 
 A new bounded context under `internal/<name>/`. The file set, tenant scoping,
