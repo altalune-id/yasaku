@@ -5,32 +5,42 @@ exit codes: [`cli`](../cli/README.md). Task recipes: [`howto/`](../howto/README.
 
 ## Docker
 
-```bash
-# single container, SQLite in the image
-make docker
-docker run --rm -p 5150:5150 \
-  -e YASAKU_DB_DRIVER=sqlite -e YASAKU_DB_DSN=/data/yasaku.db \
-  -e YASAKU_GENESIS_EMAIL=admin@local -e YASAKU_GENESIS_PASSWORD=change-me \
-  -v yasaku-data:/data yasaku:dev
-```
+Self-hosting with Docker Compose, one container or the binary: the [README](../../README.md#quick-start).
+`compose.yaml` and `compose.env.example` are attached to every release. `make docker` builds `yasaku:dev`
+from source.
 
-| Tag                                              | Source                               | Built by                    |
-| ------------------------------------------------ | ------------------------------------ | --------------------------- |
-| `ghcr.io/<owner>/yasaku:edge`                    | latest push to `main`                | `.github/workflows/dev.yml` |
-| `ghcr.io/<owner>/yasaku:<short-sha>`             | that push, pinned                    | same                        |
-| `ghcr.io/<owner>/yasaku:<version>`               | tagged release (`v0.1.0` → `:0.1.0`) | GoReleaser, `release.yml`   |
-| `ghcr.io/<owner>/yasaku:latest`                  | most recent tagged release           | same                        |
-| `ghcr.io/<owner>/yasaku:<version>-{amd64,arm64}` | per-arch inputs to the manifest      | same                        |
+| Tag                                      | Source                               | Built by                    |
+| ---------------------------------------- | ------------------------------------ | --------------------------- |
+| `ghcr.io/<owner>/yasaku:edge`            | latest push to `main`                | `.github/workflows/dev.yml` |
+| `ghcr.io/<owner>/yasaku:<short-sha>`     | that push, pinned                    | same                        |
+| `ghcr.io/<owner>/yasaku:<version>`       | tagged release (`v0.1.0` → `:0.1.0`) | GoReleaser, `release.yml`   |
+| `ghcr.io/<owner>/yasaku:<major>.<minor>` | newest release of that minor line    | same                        |
+| `ghcr.io/<owner>/yasaku:latest`          | most recent tagged release           | same                        |
 
 The image is distroless `nonroot`, `ENTRYPOINT ["/yasaku"]`, `CMD ["serve"]`, exposing 5150 — so any
-subcommand runs as `docker run --rm yasaku:dev migrate status`. Releases are cosign-signed and carry
-an `attest-build-provenance` attestation. `<owner>` comes from `GHCR_OWNER` on release and
+subcommand runs as `docker run --rm yasaku:dev migrate status`. Release images are built from the
+GoReleaser binaries (`Dockerfile.release`) and cosign-signed; release archives carry an
+`attest-build-provenance` attestation. A prerelease tag (`v0.2.0-rc.1`) gets only its exact version
+tag. `<owner>` comes from `GHCR_OWNER` on release and
 `github.repository_owner` on `main`. Base images are digest-pinned in `Dockerfile` — refresh with
 `docker manifest inspect <ref>` and update the two `ARG` lines.
 
+## Verify a release
+
+```bash
+cosign verify-blob --bundle checksums.txt.sigstore.json \
+  --certificate-identity 'https://github.com/altalune-id/yasaku/.github/workflows/release.yml@refs/tags/v0.1.0' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com checksums.txt
+sha256sum --check --ignore-missing checksums.txt
+gh attestation verify yasaku_0.1.0_linux_amd64.tar.gz -R altalune-id/yasaku
+cosign verify ghcr.io/altalune-id/yasaku:0.1.0 \
+  --certificate-identity 'https://github.com/altalune-id/yasaku/.github/workflows/release.yml@refs/tags/v0.1.0' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
 ## Local dev stack (compose)
 
-`compose.yaml` starts Postgres 17 + [Mailpit](https://mailpit.axllent.org/) + NATS (JetStream,
+`compose.dev.yaml` starts Postgres 17 + [Mailpit](https://mailpit.axllent.org/) + NATS (JetStream,
 token `yasaku-dev`) + yasaku, under `docker compose` or `podman-compose`. yasaku is at
 `http://127.0.0.1:5150/login`; every outbound email lands in Mailpit at `http://127.0.0.1:8025`.
 

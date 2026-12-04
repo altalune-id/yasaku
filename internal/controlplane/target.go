@@ -60,7 +60,7 @@ func scopeToTarget(ctx context.Context, sc Scope, projects *project.Service, t *
 
 // SECURITY: a key sees only its active org, whatever orgs its owner belongs to.
 func targetOrgs(ctx context.Context, orgs *org.Service, p session.Principal) ([]*org.Org, error) {
-	if p.Source != session.SourceAPIKey {
+	if !p.PinnedToOrg() {
 		return orgs.List(ctx, p.UserID)
 	}
 	o, err := orgs.ByID(tenant.Into(ctx, tenant.Context{OrgID: p.ActiveOrgID}), p.ActiveOrgID)
@@ -75,7 +75,7 @@ func targetOrgs(ctx context.Context, orgs *org.Service, p session.Principal) ([]
 
 // SECURITY: a key's ActiveOrgID is the grant itself, so it is checked and never rewritten; only a person's is moved to the chosen org.
 func pinToOrg(p session.Principal, o *org.Org) (session.Principal, error) {
-	if p.Source == session.SourceAPIKey {
+	if p.PinnedToOrg() {
 		if o.ID != p.ActiveOrgID {
 			return session.Principal{}, &ScopeNotFoundError{Field: "org", Value: o.Slug}
 		}

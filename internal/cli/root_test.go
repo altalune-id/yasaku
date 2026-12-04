@@ -3,6 +3,8 @@ package cli
 import (
 	"bytes"
 	"context"
+	"errors"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -174,5 +176,61 @@ func TestRoot_OperatorCommandsKeepProfile(t *testing.T) {
 	}
 	if !IsNotSignedInError(err) {
 		t.Fatalf("err = %v, want NotSignedInError for the empty ops profile", err)
+	}
+}
+
+func TestMCPCmd(t *testing.T) {
+	setSelfhostedEnv(t)
+	bootErr := errors.New("boot refused")
+	tests := []struct {
+		name string
+		args []string
+		boot ServerBootFn
+		is   func(error) bool
+	}{
+		{"extra args", []string{"mcp", "extra"}, stubServerBoot, func(err error) bool {
+			return strings.Contains(fmt.Sprint(err), `unknown command "extra" for "yasaku mcp"`)
+		}},
+		{"remote flag", []string{"mcp", "--url", "x"}, stubServerBoot, IsRemoteFlagError},
+		{"boot error", []string{"mcp"}, func(context.Context, *config.Config, ...boot.Option) (*boot.Server, error) {
+			return nil, bootErr
+		}, func(err error) bool { return errors.Is(err, bootErr) }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			root := NewRootCmd(tt.boot, stubClientBoot)
+			root.SetOut(&stdout)
+			root.SetErr(&stderr)
+			root.SetArgs(tt.args)
+			err := root.ExecuteContext(context.Background())
+			if !tt.is(err) {
+				t.Fatalf("err = %v", err)
+			}
+			if stdout.Len() != 0 {
+				t.Fatalf("mcp wrote to stdout: %q", stdout.String())
+			}
+		})
+	}
+}
+
+func TestMCPCmd_IsARuntimeCommand(t *testing.T) {
+	for _, c := range NewRootCmd(stubServerBoot, stubClientBoot).Commands() {
+		if c.Name() == "mcp" {
+			if c.GroupID != "runtime" || c.Annotations[operatorAnnotation] != "true" {
+				t.Fatalf("mcp: group %q, operator %q", c.GroupID, c.Annotations[operatorAnnotation])
+			}
+			return
+		}
+	}
+	t.Fatal("mcp is not registered on root")
+}
+
+func TestMCPCmd_ExitCodes(t *testing.T) {
+	if got := ExitCodeFor(&boot.StdioNoOrgError{}); got != ExitOnboardingRequired {
+		t.Fatalf("no org: exit %d, want %d", got, ExitOnboardingRequired)
+	}
+	if got := ExitCodeFor(&boot.StdioOrgChoiceError{Slugs: []string{"a", "b"}}); got != ExitInvalidArg {
+		t.Fatalf("org choice: exit %d, want %d", got, ExitInvalidArg)
 	}
 }

@@ -504,11 +504,11 @@ func validateAutoMigrateNeedsMigrator(c *Config) error {
 	return nil
 }
 
-// MCPIssuerRequiredError reports mcp.enabled with no tokens.issuer to verify MCP access tokens against.
+// MCPIssuerRequiredError reports mcp.enabled in cloud mode with no tokens.issuer to verify MCP access tokens against.
 type MCPIssuerRequiredError struct{}
 
 func (*MCPIssuerRequiredError) Error() string {
-	return "config: mcp.enabled requires tokens.issuer — no issuer, no verifier, and every MCP call would be unauthenticated (set YASAKU_TOKENS_ISSUER, or unset YASAKU_MCP_ENABLED)"
+	return "config: mcp.enabled in cloud mode requires tokens.issuer — key-only MCP is a selfhosted mode (set YASAKU_TOKENS_ISSUER, or unset YASAKU_MCP_ENABLED)"
 }
 
 // IsMCPIssuerRequiredError reports whether err is an *MCPIssuerRequiredError.
@@ -583,8 +583,8 @@ func validateMCP(c *Config) error {
 	if !c.MCP.Enabled {
 		return nil
 	}
-	if err := validateMCPNeedsTokensIssuer(c); err != nil {
-		return err
+	if c.Tokens.Issuer == "" {
+		return validateMCPKeysOnly(c)
 	}
 	if err := validateMCPNeedsBaseURL(c); err != nil {
 		return err
@@ -592,11 +592,14 @@ func validateMCP(c *Config) error {
 	return validateMCPAudience(c)
 }
 
-func validateMCPNeedsTokensIssuer(c *Config) error {
-	if c.Tokens.Issuer == "" {
+func validateMCPKeysOnly(c *Config) error {
+	if c.Mode != ModeSelfhosted {
 		return &MCPIssuerRequiredError{}
 	}
-	return nil
+	if c.MCP.Audience == "" && c.HTTP.BaseURL == "" {
+		return nil
+	}
+	return validateMCPAudience(c)
 }
 
 func validateMCPNeedsBaseURL(c *Config) error {

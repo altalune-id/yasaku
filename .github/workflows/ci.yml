@@ -115,7 +115,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: '3.12'
+          python-version: "3.12"
       - name: Install yamllint
         run: pip install --user yamllint==1.35.1
       - name: Run yamllint
@@ -133,7 +133,7 @@ jobs:
           version: 11.7.0
       - uses: actions/setup-node@v7
         with:
-          node-version: '24'
+          node-version: "24"
           cache: pnpm
       - name: Install pnpm devDeps
         run: pnpm install --frozen-lockfile --filter yasaku
@@ -159,7 +159,7 @@ jobs:
           version: 11.7.0
       - uses: actions/setup-node@v7
         with:
-          node-version: '24'
+          node-version: "24"
           cache: pnpm
       - name: Install pnpm devDeps
         run: pnpm install --frozen-lockfile --filter yasaku
@@ -222,12 +222,43 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
       - uses: goreleaser/goreleaser-action@v7
         with:
-          version: '~> v2'
+          version: "~> v2"
           args: check
         env:
           GHCR_OWNER: ${{ github.repository_owner }}
+      - name: Snapshot release (binaries and images, nothing published)
+        uses: goreleaser/goreleaser-action@v7
+        with:
+          version: "~> v2"
+          args: release --snapshot --clean --skip=sign,sbom
+        env:
+          GHCR_OWNER: ${{ github.repository_owner }}
+          GOTOOLCHAIN: local
+
+  compose-quickstart:
+    needs: lint-gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Build the release binary
+        run: CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o dist-image/linux/amd64/yasaku ./cmd/yasaku
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: dist-image
+          file: Dockerfile.release
+          load: true
+          platforms: linux/amd64
+          tags: ghcr.io/altalune-id/yasaku:quickstart
+      - name: README quick start turns healthy
+        run: bash scripts/verify-compose-quickstart.sh quickstart
 
   # Build the container image without pushing.
   docker-build:
@@ -273,6 +304,8 @@ jobs:
           go-version-file: go.mod
       - name: Boot + assert the MCP surface
         run: bash scripts/verify-mcp-smoke.sh
+      - name: Assert the stdio MCP transport
+        run: bash scripts/verify-mcp-stdio-smoke.sh
 
   # Vulnerability scan against stdlib + dependencies.
   govulncheck:

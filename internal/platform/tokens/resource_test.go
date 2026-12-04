@@ -108,3 +108,19 @@ func TestCLIMetadataHandlerAddsTheCLIClientID(t *testing.T) {
 		t.Fatalf("POST status = %d, Allow = %q", got.Code, got.Header().Get("Allow"))
 	}
 }
+
+func TestResource_ZeroChallenges(t *testing.T) {
+	var r tokens.Resource
+	for got, want := range map[string]string{
+		r.Challenge():            `Bearer`,
+		r.InvalidToken():         `Bearer error="invalid_token"`,
+		r.InsufficientScope("x"): `Bearer error="insufficient_scope", scope="x"`,
+	} {
+		if got != want {
+			t.Fatalf("challenge = %q, want %q", got, want)
+		}
+		if strings.Contains(got, "resource_metadata") {
+			t.Fatalf("challenge %q names a metadata document the resource does not serve", got)
+		}
+	}
+}

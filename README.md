@@ -1,138 +1,189 @@
-# yasaku
+<div align="center">
 
-Personal cashflow tracking, multitenant. You keep wallets, log what goes in and
-out, and close the books ("tutup buku") on your own payday cycle rather than on
-the calendar month — then read the period back as a report. Everything lives
-inside a project, so one account can keep several separate ledgers. Four
-presentation layers sit on the same services: Templ + HTMX SSR, Connect-RPC,
-MCP, and the scheduler, all on one HTTP listener.
+<img src="internal/web/static/yasaku-mark-16.svg" width="72" alt="Yasaku logo">
 
-Built on the altalune multitenant Go template. Module path:
-`altalune.id/yasaku`. Binary: `yasaku`.
+# Yasaku
+
+[![CI](https://github.com/altalune-id/yasaku/actions/workflows/ci.yml/badge.svg)](https://github.com/altalune-id/yasaku/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/altalune-id/yasaku/actions/workflows/codeql.yml/badge.svg)](https://github.com/altalune-id/yasaku/actions/workflows/codeql.yml)
+[![Release](https://img.shields.io/github/v/release/altalune-id/yasaku?sort=semver)](https://github.com/altalune-id/yasaku/releases/latest)
+[![Image](https://img.shields.io/badge/image-ghcr.io%2Faltalune--id%2Fyasaku-2496ED?logo=docker&logoColor=white)](https://github.com/altalune-id/yasaku/pkgs/container/yasaku)
+[![Go](https://img.shields.io/github/go-mod/go-version/altalune-id/yasaku)](go.mod)
+[![License](https://img.shields.io/github/license/altalune-id/yasaku)](LICENSE)
+
+Personal cashflow tracking that closes the books on your payday, not the calendar month.
+
+[Website](https://altalune.id/yasaku) · [Releases](https://github.com/altalune-id/yasaku/releases) · [Docs](docs/README.md)
+
+</div>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshot-dark.png">
+  <img alt="Yasaku Reports page: spending by category and the month’s net" src="docs/assets/screenshot-light.png">
+</picture>
+
+## Features
+
+- **Wallets and transactions**: income, expenses and transfers across your accounts.
+- **Payday periods**: close the books ("tutup buku") on your own cycle, then read the period report.
+- **Projects**: one account keeps several separate ledgers.
+- **Your AI**: an MCP server lets Claude, ChatGPT or any MCP client record and report for you.
+- **API and CLI**: a Connect-RPC API with scoped API keys, and the `yasaku` CLI.
+- **Google Sheets mirror**: optional one-way sync through [OpenSheet](https://github.com/altalune-id/opensheet).
 
 ## Quick start
 
-Local binary (SQLite, single genesis admin):
+Needs Docker with Compose v2 and `openssl`.
 
 ```bash
-make build
-YASAKU_GENESIS_EMAIL=admin@local YASAKU_GENESIS_PASSWORD=change-me ./bin/yasaku serve
-# open http://127.0.0.1:5150/login
+mkdir -p yasaku && cd yasaku
+curl -fsSLO https://github.com/altalune-id/yasaku/releases/latest/download/compose.yaml
+test -e .env || {
+  curl -fsSL -o .env https://github.com/altalune-id/yasaku/releases/latest/download/compose.env.example
+  echo "YASAKU_HTTP_STATE_SECRET=$(openssl rand -hex 32)" >> .env
+  echo "YASAKU_SECURITY_ENCRYPTION_KEY=$(openssl rand -hex 32)" >> .env
+}
 ```
 
-Full stack (Postgres + Mailpit + yasaku) via `compose.yaml`:
+Open `.env`, set `YASAKU_GENESIS_EMAIL` and `YASAKU_GENESIS_PASSWORD`, then start it:
 
 ```bash
-make compose-up
-# yasaku:  http://127.0.0.1:5150/login
-# mailpit:  http://127.0.0.1:8025    (every outbound email lands here)
+docker compose up -d
 ```
 
-Cloud config (Postgres + OIDC):
+Open the one-time setup link it prints, and create the admin with the same email and password as
+in `.env`:
 
 ```bash
-cp config.example.yaml config.yaml    # edit
-make build
-./bin/yasaku -c config.yaml serve
+docker compose logs yasaku | grep -o 'http[^"]*onboard?token=[^"]*'
 ```
 
-`make help` lists every target. `make check` is the pre-commit gate; releases are cut with
-GoReleaser from `.goreleaser.yaml` — see [`CONTRIBUTING.md`](CONTRIBUTING.md#releasing).
+After that, sign in at <http://localhost:5150>. Keep `.env` safe: the
+encryption key in it must never change. Yasaku listens on localhost only; to reach it from other
+machines, put an HTTPS reverse proxy in front and set `YASAKU_HTTP_BASE_URL`.
 
-## Layout
+### Set up with an AI agent
 
-```
-yasaku/
-├── api/                # buf-managed proto sources, incl. the (mcp.v1.tool) annotation
-├── cmd/yasaku/        # main package
-├── cmd/protoc-gen-mcp/ # protoc plugin: annotated RPCs → MCP tool registrations
-├── cmd/…               # build-time tools: comment-lint, i18n-lint, gen-config-example, gen-tenant-tables
-├── docs/               # architecture, surfaces, scopes, MCP, configuration, deployment, CLI contract, templates
-├── gen/                # generated proto (do not edit)
-├── internal/
-│   ├── apperror/       # stable error codes + Reporter fan-out
-│   ├── auth/           # local + OIDC login orchestration
-│   ├── boot/           # composition root
-│   ├── cli/            # cobra command tree — the cli surface (S6)
-│   ├── apikey/, blog/, invite/, onboard/, org/, project/, todo/, user/   # domain modules
-│   ├── category/, ledger/, period/, report/, transaction/, wallet/   # yasaku domain modules
-│   ├── opensheetsync/  # yasaku: optional one-way mirror to Google Sheets through opensheet
-│   ├── legal/          # embedded Terms of Service + Privacy Policy markdown
-│   ├── controlplane/   # Connect-RPC surface (S2), mounted at /api/
-│   ├── dataplane/      # REST surface for integrators (S3), mounted at /api/v1/
-│   ├── ingest/         # inbound provider webhooks (S4), mounted at /hooks/
-│   ├── mcp/            # MCP surface (S7): auth, scope catalog, metadata, the Apps UI bundle
-│   ├── i18n/           # locale bundles + the SSR locale middleware
-│   ├── password/       # argon2id hashing
-│   ├── platform/       # authn, capabilities, config, db, notify, outbox, sealer, session, surfaces, tenant, tokens
-│   ├── testutil/       # hand-written fakes and test harnesses (no mocks)
-│   └── web/            # console surface (S1): templ + htmx handlers, icons, static assets
-├── logger/, mailer/, nanoid/, reqid/, scheduler/, telemetry/, worker/   # exported roots
-├── httpclient/, mcp/   # exported roots: SSRF-guarded HTTP client, MCP server runtime
-├── civil/, money/, opensheet/   # yasaku-only exported roots: calendar date, int64 minor-unit amounts, opensheet API client
-├── schema/             # embedded goose migrations + RLS guard
-├── scripts/            # vendoring, templ normalization, DB provisioning, smoke checks
-└── version/            # build-time version info
+Paste this into Claude Code, Codex, Cursor or another coding agent:
+
+```text
+Set up Yasaku on this machine with Docker Compose.
+Fetch and follow https://github.com/altalune-id/yasaku/releases/latest/download/install-with-ai.md
+Ask me before installing software, changing ports or writing files outside ./yasaku.
+Generate the secrets locally, never print them, and never overwrite an existing .env.
+Finish by showing `docker compose ps`, the health check result and the URL to open.
 ```
 
-## Exported packages
+## Use with an AI agent (MCP)
 
-Safe for external Go projects to import:
+Yasaku serves its tools over the Model Context Protocol in two ways.
 
-| Package      | Purpose                                                                      |
-| ------------ | ---------------------------------------------------------------------------- |
-| `reqid`      | UUIDv7 request-ID propagation                                                |
-| `nanoid`     | 21-char nanoid generator                                                     |
-| `worker`     | Supervisor + Worker interface + HTTP/Func adapters                           |
-| `scheduler`  | Cron/interval job runner — system and per-tenant scope, leader election      |
-| `logger`     | `slog.Handler` — auto-attaches request_id/trace_id, key redaction            |
-| `telemetry`  | OTel tracer + meter + Prometheus reader                                      |
-| `mailer`     | Transactional mail — `console`, `smtp`, `resend` drivers                     |
-| `httpclient` | Retrying HTTP client whose dialer refuses private and loopback addresses     |
-| `mcp`        | Scope-checked MCP tool registry over the MCP Go SDK's streamable-HTTP server |
-| `money`      | `int64` minor-unit amounts; arithmetic panics on currency mismatch           |
-| `civil`      | Timezone-free calendar date with `driver.Valuer` / `sql.Scanner`             |
-| `opensheet`  | Client for the opensheet API — paginated `iter.Seq2`, typed errors           |
+**HTTP, with an API key.** Set `YASAKU_MCP_ENABLED=true` and restart. In the console, mint an API
+key with `yasaku:read`, or `yasaku:read` and `yasaku:write` for an agent that records entries. Keep
+the key in an environment variable, such as `YASAKU_MCP_KEY`, and never on a command line: a shell
+expands `--header "Authorization: Bearer $KEY"` and the agent stores the literal key in its config.
+In `.mcp.json` the agent expands the variable when it connects:
 
-Pre-1.0.0: minor releases may break; pin exact versions. Post-1.0.0:
-exported surface is frozen, additive changes only. Everything under
-`internal/` is private.
+```json
+{
+  "mcpServers": {
+    "yasaku": {
+      "type": "http",
+      "url": "http://localhost:5150/mcp",
+      "headers": { "Authorization": "Bearer ${YASAKU_MCP_KEY}" }
+    }
+  }
+}
+```
 
-## Sign-up and invitation policies
+Without `YASAKU_TOKENS_ISSUER`, `/mcp` accepts API keys only. To use it from another machine, put
+the HTTPS reverse proxy from Quick start in front and use its URL: a key sent over plain HTTP can
+be read on the wire. Behind the proxy `YASAKU_HTTP_BASE_URL` is required: without it `/mcp` answers
+403 to the proxy's `Host`.
 
-| Mode                | Sign-in path                                  | Behavior                                                                                     |
-| ------------------- | --------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Selfhosted, no OIDC | Local `/login` (genesis + password-set users) | Works. No invites, no T&C step.                                                              |
-| Selfhosted, no OIDC | `POST /orgs/{slug}/invites`                   | Blocked with 409; invites banner shown, form hidden.                                         |
-| Selfhosted + OIDC   | Uninvited OIDC sign-in                        | Rejected before persistence; renders a 403 "not invited" page.                               |
-| Selfhosted + OIDC   | Invited OIDC sign-in                          | User created, membership from invite, `/welcome` (T&C), then dashboard.                      |
-| Cloud (OIDC forced) | Invited OIDC sign-in                          | Same as selfhosted + OIDC invited.                                                           |
-| Cloud (OIDC forced) | Uninvited OIDC sign-in                        | User created, no silent org, redirect to `/signup/complete` to name the org + first project. |
+**Stdio, inside the container.** No key and no `YASAKU_MCP_ENABLED` needed:
 
-Invite issuance requires `mode=cloud` or `oidc.issuer` set. `/signup/complete` runs only in cloud mode; the T&C checkbox appears when `compliance.requireAcceptance=true`.
+```bash
+docker compose exec -T yasaku /yasaku mcp
+```
 
-Self-hosting for more than one person needs OIDC: without `oidc.issuer` nobody can be invited. Limits are unlimited when self-hosted; the operator sets them with `yasaku admin limits` ([deployment](docs/deployment/yasaku.md#limits)).
+`-T` is required: a TTY corrupts the JSON-RPC stream. Add `--org <slug>` when there are several
+orgs, and `--project <slug>` to pin a project. With the one-container run, use
+`docker exec -i yasaku /yasaku mcp`. With the binary, run `yasaku mcp` with the same environment as
+`serve`.
 
-## Documentation
+Stdio acts as the org's system principal and serves setup tools only: projects, wallets,
+categories, periods and reports. Record transactions and close periods over HTTP with a key.
 
-| Doc                                                   | For                                                  |
-| ----------------------------------------------------- | ---------------------------------------------------- |
-| [`config`](docs/config/README.md)                     | precedence, awareness tags, modes, first-boot        |
-| [`deployment`](docs/deployment/README.md)             | docker, DB roles, RLS, replica, observability, OIDC  |
-| [`cli`](docs/cli/README.md)                           | stable command tree, exit codes, output envelopes    |
-| [`architecture`](docs/architecture/README.md)         | the layer map: surfaces, domain, data                |
-| [`surfaces`](docs/surfaces/README.md)                 | the seven surfaces, their mounts, credentials, rules |
-| [`multitenancy`](docs/multitenancy/README.md)         | what a tenant is, how the schema and RLS enforce it  |
-| [`request scope`](docs/multitenancy/request-scope.md) | how a request gets its tenant scope                  |
-| [`scopes`](docs/scopes/README.md)                     | the scope catalog integrators mint keys against      |
-| [`mcp`](docs/mcp/README.md)                           | the MCP surface: mount, auth, tools, UI, testing     |
-| [`error codes`](docs/errors/README.md)                | stable error codes and their envelopes               |
-| [`modules`](docs/modules/README.md)                   | adding a domain module                               |
-| [`platform`](docs/platform/README.md)                 | adding a platform primitive                          |
-| [`CONTRIBUTING.md`](CONTRIBUTING.md)                  | workflow, testing, release                           |
-| [`GLOSSARY.md`](GLOSSARY.md)                          | one concept, one name — canonical terminology        |
-| [`AGENTS.md`](AGENTS.md)                              | rules for AI coding agents                           |
+Anything the agent runs puts its output into the model's context, including any secret it prints.
+
+## Other ways to run
+
+**Docker, one container (SQLite).** For a quick try. Data lives in the `yasaku-data` volume.
+
+```bash
+printf 'YASAKU_GENESIS_EMAIL=%s\nYASAKU_GENESIS_PASSWORD=%s\nYASAKU_HTTP_STATE_SECRET=%s\nYASAKU_SECURITY_ENCRYPTION_KEY=%s\n' \
+  you@example.com change-me "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" > yasaku.env
+docker run -d --name yasaku -p 127.0.0.1:5150:5150 --env-file yasaku.env \
+  -v yasaku-data:/home/nonroot ghcr.io/altalune-id/yasaku:latest
+```
+
+**Binary.** Download the archive for your OS (Linux or macOS, amd64 or arm64) from
+[Releases](https://github.com/altalune-id/yasaku/releases/latest), then:
+
+```bash
+tar xzf yasaku_*.tar.gz
+export YASAKU_GENESIS_EMAIL=you@example.com YASAKU_GENESIS_PASSWORD=change-me
+export YASAKU_HTTP_STATE_SECRET=$(openssl rand -hex 32) YASAKU_SECURITY_ENCRYPTION_KEY=$(openssl rand -hex 32)
+./yasaku serve
+```
+
+Data goes to SQLite at `~/.yasaku/yasaku.db`. Save both secrets: a new encryption key cannot read
+data sealed with the old one. To check a download, see
+[verify a release](docs/deployment/README.md#verify-a-release).
+
+**From source.** Needs Go (version in [`go.mod`](go.mod)).
+
+```bash
+git clone https://github.com/altalune-id/yasaku && cd yasaku
+make build && ./bin/yasaku serve
+```
+
+## Upgrade
+
+Set `YASAKU_VERSION` in `.env` to `latest`, a minor line (`0.1`) or an exact release (`0.1.0`),
+then:
+
+```bash
+docker compose pull && docker compose up -d
+```
+
+Migrations run on start. Back up the `postgres` volume first. Before 1.0, a release may change
+config: read the [release notes](https://github.com/altalune-id/yasaku/releases).
+
+## Configuration
+
+Add any setting to `.env`, then run `docker compose up -d` again.
+
+| Setting                    | Keys                                                                       |
+| -------------------------- | -------------------------------------------------------------------------- |
+| Image tag                  | `YASAKU_VERSION`                                                           |
+| Host address and port      | `YASAKU_PORT` (default `127.0.0.1:5150`)                                   |
+| Public URL behind a proxy  | `YASAKU_HTTP_BASE_URL`                                                     |
+| Real email                 | `YASAKU_MAIL_DRIVER=smtp` and `YASAKU_MAIL_SMTP_*`                         |
+| Sign-in and invites (OIDC) | `YASAKU_OIDC_ISSUER`, `YASAKU_OIDC_CLIENT_ID`, `YASAKU_OIDC_CLIENT_SECRET` |
+
+Without OIDC only the first admin signs in, and invites stay off. The compose stack connects to
+its own Postgres as superuser with row-level security off, so tenant isolation rests on the app's
+checks; a shared instance should use the role setup in [deployment](docs/deployment/README.md#postgres). Every key, its default and when
+it is safe to change: [config](docs/config/README.md). Production, Postgres roles and backups:
+[deployment](docs/deployment/README.md) and [Yasaku deployment](docs/deployment/yasaku.md).
+
+## Contributing
+
+Dev setup, tests, layout and releases: [CONTRIBUTING.md](CONTRIBUTING.md). Rules for AI coding
+agents: [AGENTS.md](AGENTS.md).
 
 ## License
 
-Apache 2.0 — see [`LICENSE`](LICENSE).
+[Apache 2.0](LICENSE)

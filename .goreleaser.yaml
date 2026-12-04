@@ -4,7 +4,7 @@ project_name: yasaku
 
 before:
   hooks:
-    - go mod tidy
+    - go mod tidy -diff
 
 report_sizes: true
 
@@ -26,8 +26,8 @@ builds:
     ldflags:
       - -s -w
       - -X altalune.id/yasaku/version.Version={{.Version}}
-      - -X altalune.id/yasaku/version.Commit={{.Commit}}
-      - -X altalune.id/yasaku/version.BuildTime={{.Date}}
+      - -X altalune.id/yasaku/version.Commit={{.FullCommit}}
+      - -X altalune.id/yasaku/version.BuildTime={{.CommitDate}}
 
 archives:
   - id: default
@@ -47,14 +47,8 @@ sboms:
 
 signs:
   - cmd: cosign
-    signature: "${artifact}.sig"
-    certificate: "${artifact}.pem"
-    args:
-      - sign-blob
-      - "--yes"
-      - "--output-signature=${signature}"
-      - "--output-certificate=${certificate}"
-      - "${artifact}"
+    signature: "${artifact}.sigstore.json"
+    args: ["sign-blob", "--bundle=${signature}", "${artifact}", "--yes"]
     artifacts: checksum
 
 snapshot:
@@ -79,57 +73,39 @@ changelog:
     - title: Others
       order: 999
 
-dockers:
-  - id: linux-amd64
-    goos: linux
-    goarch: amd64
-    dockerfile: Dockerfile
-    use: buildx
-    build_flag_templates:
-      - --platform=linux/amd64
-      - --label=org.opencontainers.image.title={{ .ProjectName }}
-      - --label=org.opencontainers.image.version={{ .Version }}
-      - --label=org.opencontainers.image.revision={{ .FullCommit }}
-      - --label=org.opencontainers.image.source=https://github.com/{{ .Env.GHCR_OWNER }}/{{ .ProjectName }}
-      - --label=org.opencontainers.image.created={{ .CommitDate }}
-      - --label=org.opencontainers.image.licenses=Apache-2.0
-      - --build-arg=VERSION={{ .Version }}
-      - --build-arg=COMMIT={{ .FullCommit }}
-      - --build-arg=BUILD_TIME={{ .Date }}
-    image_templates:
-      - "ghcr.io/{{ .Env.GHCR_OWNER }}/yasaku:{{ .Version }}-amd64"
-  - id: linux-arm64
-    goos: linux
-    goarch: arm64
-    dockerfile: Dockerfile
-    use: buildx
-    build_flag_templates:
-      - --platform=linux/arm64
-      - --label=org.opencontainers.image.title={{ .ProjectName }}
-      - --label=org.opencontainers.image.version={{ .Version }}
-      - --label=org.opencontainers.image.revision={{ .FullCommit }}
-      - --label=org.opencontainers.image.source=https://github.com/{{ .Env.GHCR_OWNER }}/{{ .ProjectName }}
-      - --label=org.opencontainers.image.created={{ .CommitDate }}
-      - --label=org.opencontainers.image.licenses=Apache-2.0
-      - --build-arg=VERSION={{ .Version }}
-      - --build-arg=COMMIT={{ .FullCommit }}
-      - --build-arg=BUILD_TIME={{ .Date }}
-    image_templates:
-      - "ghcr.io/{{ .Env.GHCR_OWNER }}/yasaku:{{ .Version }}-arm64"
+dockers_v2:
+  - ids: [yasaku]
+    dockerfile: Dockerfile.release
+    images:
+      - "ghcr.io/{{ .Env.GHCR_OWNER }}/yasaku"
+    tags:
+      - "{{ .Version }}"
+      - "{{ if not .Prerelease }}{{ .Major }}.{{ .Minor }}{{ end }}"
+      - '{{ if and (not .Prerelease) (eq (envOrDefault "NEWEST_LINE" "true") "true") }}latest{{ end }}'
+    labels:
+      org.opencontainers.image.title: "{{ .ProjectName }}"
+      org.opencontainers.image.version: "{{ .Version }}"
+      org.opencontainers.image.revision: "{{ .FullCommit }}"
+      org.opencontainers.image.source: "https://github.com/{{ .Env.GHCR_OWNER }}/{{ .ProjectName }}"
+      org.opencontainers.image.created: "{{ .CommitDate }}"
+      org.opencontainers.image.licenses: Apache-2.0
+    platforms:
+      - linux/amd64
+      - linux/arm64
 
-docker_manifests:
-  - name_template: "ghcr.io/{{ .Env.GHCR_OWNER }}/yasaku:{{ .Version }}"
-    image_templates:
-      - "ghcr.io/{{ .Env.GHCR_OWNER }}/yasaku:{{ .Version }}-amd64"
-      - "ghcr.io/{{ .Env.GHCR_OWNER }}/yasaku:{{ .Version }}-arm64"
-  - name_template: "ghcr.io/{{ .Env.GHCR_OWNER }}/yasaku:latest"
-    image_templates:
-      - "ghcr.io/{{ .Env.GHCR_OWNER }}/yasaku:{{ .Version }}-amd64"
-      - "ghcr.io/{{ .Env.GHCR_OWNER }}/yasaku:{{ .Version }}-arm64"
+docker_signs:
+  - args: ["sign", "${artifact}@${digest}", "--yes"]
 
 release:
   github:
     owner: "{{ .Env.GHCR_OWNER }}"
     name: "{{ .ProjectName }}"
   draft: false
+  use_existing_draft: true
+  mode: keep-existing
   prerelease: auto
+  make_latest: '{{ envOrDefault "NEWEST_LINE" "true" }}'
+  extra_files:
+    - glob: ./compose.yaml
+    - glob: ./bin/release/compose.env.example
+    - glob: ./docs/install-with-ai.md

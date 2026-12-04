@@ -276,3 +276,32 @@ func TestScopeToTarget_AllProjectsOrgKeyIsPinnedToItsActiveOrg(t *testing.T) {
 		t.Fatalf("own org: res=%+v needs=%v err=%v", res.org, nd, err)
 	}
 }
+
+// SECURITY: the fakes filter by org only, so the pin sites are the sole guard; the owner belongs to both orgs so a membership walk would reach beta.
+func TestSystem_CannotReachOtherOrg(t *testing.T) {
+	h := newTargetHarness(t)
+	owner := h.user()
+	acme, beta := h.orgFor(owner, "acme"), h.orgFor(owner, "beta")
+	h.project(acme, "home")
+	pb := h.project(beta, "home")
+	ctx := session.PrincipalInto(context.Background(), session.System(acme.ID, uuid.Nil, []string{"yasaku:read", "yasaku:write"}))
+
+	res, nd, err := scopeToTarget(ctx, h.scope, h.projects, &yasakuv1.Target{Org: "acme", Project: "home"})
+	if err != nil || nd != nil || res.org.ID != acme.ID {
+		t.Fatalf("own org: res=%+v needs=%v err=%v", res.org, nd, err)
+	}
+	resp, err := NewWorkspaceService(h.scope, h.projects, nil, nil).ListProjects(ctx, connect.NewRequest(&yasakuv1.ListProjectsRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := resp.Msg.GetProjects(); len(got) != 1 || got[0].GetOrg() != "acme" {
+		t.Fatalf("system listed %v, want only acme/home", got)
+	}
+
+	if _, _, err := scopeToTarget(ctx, h.scope, h.projects, &yasakuv1.Target{Org: "beta", Project: "home"}); !IsScopeNotFoundError(err) {
+		t.Fatalf("other org: want ScopeNotFoundError, got %v", err)
+	}
+	if _, _, err := scopeToProject(ctx, h.scope, h.projects, pb.ID.String()); !project.IsNotFoundError(err) {
+		t.Fatalf("other org's project: want project.NotFoundError, got %v", err)
+	}
+}

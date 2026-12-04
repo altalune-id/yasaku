@@ -42,6 +42,17 @@ so the surface leaks no tenant names.
 
 Call `list_projects` first when you are unsure what the caller can reach.
 
+Over stdio (`yasaku mcp`) the caller is the system principal of one org: `target.org` must name
+that org, and a `target.project` may name any project in it.
+
+## Stdio tool set
+
+Stdio serves 18 of the 27 tools: every read tool, plus `create_wallet`, `update_wallet`,
+`archive_wallet`, `create_category` and `seed_default_categories`. The `record_*` tools,
+`revise_tx`, `delete_tx`, `adjust_balance`, `close_period` and `reopen_period` stay on HTTP, where a
+person or key is the entry's author. `create_wallet` with an opening balance writes a transaction,
+so it needs an author too; over stdio, create the wallet without one and set it over HTTP.
+
 ## Two-phase mutations
 
 Every mutating tool takes a `bool confirm` in its request message. A mutating tool without one is a bug.

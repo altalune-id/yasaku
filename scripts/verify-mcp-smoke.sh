@@ -65,7 +65,7 @@ ISSUER="http://127.0.0.1:${ISSUER_PORT}"
 BASE="http://127.0.0.1:${APP_PORT}"
 AUDIENCE="${BASE}/mcp"
 
-# mcp.enabled requires tokens.issuer; discovery is lazy and API keys carry the calls.
+# The stub issuer turns the OAuth path on; discovery is lazy and API keys carry the calls.
 mkdir -p "${tmpdir}/issuer/.well-known"
 cat >"${tmpdir}/issuer/.well-known/openid-configuration" <<JSON
 {"issuer":"${ISSUER}",

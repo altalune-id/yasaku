@@ -63,3 +63,29 @@ func IsOrgChoiceRequiredError(err error) bool {
 	_, ok := errors.AsType[*OrgChoiceRequiredError](err)
 	return ok
 }
+
+// OpeningAuthorMissingError signals an opening balance asked for by a principal that can author no transaction.
+type OpeningAuthorMissingError struct{}
+
+func (*OpeningAuthorMissingError) Error() string {
+	return "controlplane: an opening balance needs a person or API key as its author"
+}
+
+// ToAppError maps OpeningAuthorMissingError to a FailedPrecondition envelope naming the way out.
+func (*OpeningAuthorMissingError) ToAppError() *apperror.AppError {
+	return apperror.New(
+		apperror.CodeTransactionAuthorMissing,
+		"This connection cannot record an opening balance. Create the wallet without one, then record the opening balance over HTTP MCP with an API key.",
+		codes.FailedPrecondition,
+		&apperrorv1.ErrorDetail{
+			Code: apperror.CodeTransactionAuthorMissing,
+			Meta: map[string]string{"field": "opening_balance"},
+		},
+	)
+}
+
+// IsOpeningAuthorMissingError reports whether err's tree contains an *OpeningAuthorMissingError.
+func IsOpeningAuthorMissingError(err error) bool {
+	_, ok := errors.AsType[*OpeningAuthorMissingError](err)
+	return ok
+}

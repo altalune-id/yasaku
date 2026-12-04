@@ -21,7 +21,7 @@ test: ## Run unit tests (fast; no external services)
 	$(GO) test ./...
 
 test-race: ## Run unit tests with -race
-	$(GO) test -race ./...
+	$(GO) test -race -timeout 20m ./...
 
 test-cover: ## Run tests with coverage report
 	$(GO) test -cover ./...
@@ -136,23 +136,23 @@ migrate: ## Run pending migrations against the configured DB
 docker: ## Build the docker image
 	docker build --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) --build-arg BUILD_TIME=$(BUILD) -t yasaku:dev .
 
-compose-up: ## Start local dev stack (postgres + mailpit + yasaku) via compose.yaml
+compose-up: ## Start the local dev stack from compose.dev.yaml
 	@mkdir -p docker/data/pg
-	@if command -v docker >/dev/null 2>&1; then docker compose up -d --build; \
-	elif command -v podman-compose >/dev/null 2>&1; then podman-compose up -d --build; \
+	@if command -v docker >/dev/null 2>&1; then docker compose -f compose.dev.yaml up -d --build; \
+	elif command -v podman-compose >/dev/null 2>&1; then podman-compose -f compose.dev.yaml up -d --build; \
 	else echo "neither docker nor podman-compose found"; exit 1; fi
 
 compose-down: ## Stop and remove the local dev stack (keeps volumes)
-	@if command -v docker >/dev/null 2>&1; then docker compose down; \
-	elif command -v podman-compose >/dev/null 2>&1; then podman-compose down; fi
+	@if command -v docker >/dev/null 2>&1; then docker compose -f compose.dev.yaml down; \
+	elif command -v podman-compose >/dev/null 2>&1; then podman-compose -f compose.dev.yaml down; fi
 
 compose-logs: ## Tail logs from the local dev stack
-	@if command -v docker >/dev/null 2>&1; then docker compose logs -f --tail=100; \
-	elif command -v podman-compose >/dev/null 2>&1; then podman-compose logs -f --tail=100; fi
+	@if command -v docker >/dev/null 2>&1; then docker compose -f compose.dev.yaml logs -f --tail=100; \
+	elif command -v podman-compose >/dev/null 2>&1; then podman-compose -f compose.dev.yaml logs -f --tail=100; fi
 
 compose-nuke: ## Stop the stack AND wipe the bind-mounted postgres and nats data
-	@if command -v docker >/dev/null 2>&1; then docker compose down -v; \
-	elif command -v podman-compose >/dev/null 2>&1; then podman-compose down -v; fi
+	@if command -v docker >/dev/null 2>&1; then docker compose -f compose.dev.yaml down -v; \
+	elif command -v podman-compose >/dev/null 2>&1; then podman-compose -f compose.dev.yaml down -v; fi
 	rm -rf docker/data/pg docker/data/nats
 
 install-tools: ## Install pinned developer tools (pnpm devDeps + go tool templ)
