@@ -34,7 +34,8 @@ YASAKU_MCP_APPS_UI=true                         # only if the host renders MCP A
 
 Order is enforced — each step's omission is a boot error:
 
-1. `tokens.issuer` — without it there is no verifier (`MCPIssuerRequiredError`).
+1. `tokens.issuer` — without it there is no verifier. `cloud` refuses to boot
+   (`MCPIssuerRequiredError`); `selfhosted` runs keys only (see below).
 2. `http.baseURL` — the audience must name this deployment (`MCPBaseURLRequiredError`).
 3. `mcp.enabled=true` — the audience derives from 1–2.
 4. In Othra, register a resource server whose identifier is `mcp.audience`. Othra verifies it
@@ -45,6 +46,12 @@ Order is enforced — each step's omission is a boot error:
 
 Discovery is lazy: a wrong `tokens.issuer` fails the first verified call with a masked 401,
 not boot.
+
+**No issuer (`selfhosted` only): keys only.** With `mcp.enabled=true` and no `tokens.issuer`, the
+chain is `authn.Chain{KeyAuthn}`. A JWT gets the same masked 401 as garbage. The challenge is a
+plain `Bearer` (no credential) or `Bearer error="invalid_token"` (refused credential), never
+`resource_metadata`, and no RFC 9728 document is served. `http.baseURL` is optional; when set,
+`mcp.audience` is still derived and shown on the settings page.
 
 | Key                              | Default                             | Meaning                                                  |
 | -------------------------------- | ----------------------------------- | -------------------------------------------------------- |
@@ -100,6 +107,21 @@ error="insufficient_scope", scope="<tool scope>"` (RFC 6750 Section 3.1), so the
 - A tool declaring **no** scope is denied, not admitted.
 - Tenant comes from the principal, not the path — `/mcp` has no org segment.
   See [`request scope`](../multitenancy/request-scope.md).
+
+## Stdio
+
+`yasaku mcp` serves the tools over stdin/stdout in-process, with the same registry builder as
+HTTP (`newMCPServer`) narrowed by an allowlist (`stdioTools()` in `internal/boot/mcp_stdio.go`). It
+needs the DB config, not `mcp.enabled` or an issuer, and acts as `session.System(org, project,
+authn.MintableScopes())`:
+
+- Pinned to one org (`--org`, else the only org; several orgs exit listing the slugs) and, when
+  `--project` is set or the org has one project, that project. It passes the same scope, reach
+  and `authz` checks as an org-wide key and holds no console permission.
+- Setup tools only: no `record_*`, `revise_tx`, `delete_tx`, `adjust_balance`, `close_period` or
+  `reopen_period`, which need a person or key as author. A new tool stays off until added.
+- Audit rows read `system` with `detail.actor = stdio`. Logs and console mail go to stderr;
+  stdout carries JSON-RPC only.
 
 ## Errors
 
@@ -178,11 +200,12 @@ blank panel in every host.
 
 ## Testing
 
-| Command                                | Covers                           |
-| -------------------------------------- | -------------------------------- |
-| `bash scripts/verify-mcp-smoke.sh`     | the whole wire shape, real boot  |
-| `go test ./mcp/... ./internal/mcp/...` | transport, registry, scope, meta |
-| `make check`                           | everything but the smoke script  |
+| Command                                  | Covers                                             |
+| ---------------------------------------- | -------------------------------------------------- |
+| `bash scripts/verify-mcp-smoke.sh`       | the whole wire shape, real boot                    |
+| `bash scripts/verify-mcp-stdio-smoke.sh` | `yasaku mcp`: stdout, allowlist, a write, EOF exit |
+| `go test ./mcp/... ./internal/mcp/...`   | transport, registry, scope, meta                   |
+| `make check`                             | everything but the smoke script                    |
 
 The smoke script boots on ephemeral SQLite against a stub issuer and asserts capabilities, tool
 names and schemas, `_meta.ui` carrying one key, the bundle's media type and self-containment,

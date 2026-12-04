@@ -46,10 +46,13 @@ func TestValidate_MCPInvariants(t *testing.T) {
 			wantAud: "not a url#frag",
 		},
 		{
-			name:     "enabled without tokens.issuer is refused",
-			mutate:   func(c *Config) { c.Tokens.Issuer = "" },
+			name: "enabled without tokens.issuer in cloud mode is refused",
+			mutate: func(c *Config) {
+				c.Mode = ModeCloud
+				c.Tokens.Issuer = ""
+			},
 			is:       IsMCPIssuerRequiredError,
-			wantSubs: []string{"mcp.enabled", "tokens.issuer", "YASAKU_TOKENS_ISSUER"},
+			wantSubs: []string{"mcp.enabled", "tokens.issuer", "YASAKU_TOKENS_ISSUER", "selfhosted"},
 		},
 		{
 			name:     "enabled without http.baseURL and no explicit audience is refused",
@@ -241,6 +244,7 @@ func TestValidate_MCPInvariants(t *testing.T) {
 
 func TestValidate_MCPErrorHelpersRejectOtherErrors(t *testing.T) {
 	cfg := validMCPConfig()
+	cfg.Mode = ModeCloud
 	cfg.Tokens.Issuer = ""
 
 	err := cfg.Validate()
@@ -258,6 +262,57 @@ func TestValidate_MCPErrorHelpersRejectOtherErrors(t *testing.T) {
 	}
 	if IsMCPIssuerRequiredError(nil) {
 		t.Fatal("IsMCPIssuerRequiredError(nil) must be false")
+	}
+}
+
+func TestValidate_MCPWithoutIssuerBoots(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Chdir(t.TempDir())
+	t.Setenv("YASAKU_MODE", "selfhosted")
+	t.Setenv("YASAKU_MCP_ENABLED", "true")
+
+	cfg, err := Load("")
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if !cfg.MCP.Enabled {
+		t.Fatal("MCP.Enabled = false, want true")
+	}
+	if cfg.MCP.Audience != "" {
+		t.Fatalf("MCP.Audience = %q, want empty with no base URL", cfg.MCP.Audience)
+	}
+}
+
+func TestValidate_MCPWithoutIssuerCloudRefused(t *testing.T) {
+	cfg := validMCPConfig()
+	cfg.Mode = ModeCloud
+	cfg.Tokens.Issuer = ""
+	cfg.HTTP.BaseURL = ""
+
+	if err := cfg.Validate(); !IsMCPIssuerRequiredError(err) {
+		t.Fatalf("Validate = %v, want MCPIssuerRequiredError", err)
+	}
+}
+
+func TestValidate_MCPWithIssuerStillNeedsBaseURL(t *testing.T) {
+	cfg := validMCPConfig()
+	cfg.HTTP.BaseURL = ""
+
+	if err := cfg.Validate(); !IsMCPBaseURLRequiredError(err) {
+		t.Fatalf("Validate = %v, want MCPBaseURLRequiredError", err)
+	}
+}
+
+func TestValidate_MCPWithoutIssuerDerivesAudience(t *testing.T) {
+	cfg := validMCPConfig()
+	cfg.Tokens.Issuer = ""
+	cfg.HTTP.BasePath = "/app"
+
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("Validate: %v", err)
+	}
+	if want := "https://app.example.com/app/mcp"; cfg.MCP.Audience != want {
+		t.Fatalf("MCP.Audience = %q, want %q", cfg.MCP.Audience, want)
 	}
 }
 

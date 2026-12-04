@@ -73,6 +73,7 @@ var detailKeys = map[string]bool{
 	"subject_kind": true, "subject_id": true, "kind": true, "scopes": true,
 	"timezone": true, "currency": true, "start_day": true,
 	"wallets": true, "categories": true, "transactions": true, "periods": true,
+	"actor": true,
 }
 
 type store interface {
@@ -95,7 +96,13 @@ func (r *Recorder) Record(ctx context.Context, e Event) error {
 	if _, ok := db.CurrentTx(ctx); !ok {
 		return &NoUnitOfWorkError{Action: e.Action}
 	}
-	kind, actorID, email := actorOf(session.PrincipalFrom(ctx), tc.OrgID)
+	p := session.PrincipalFrom(ctx)
+	kind, actorID, email := actorOf(p, tc.OrgID)
+	detail := Redact(e.Detail)
+	delete(detail, "actor")
+	if kind == ActorSystem && p.Source == session.SourceSystem {
+		detail["actor"] = p.Name
+	}
 	entry := Entry{
 		ID:         uuid.New(),
 		OrgID:      tc.OrgID,
@@ -108,7 +115,7 @@ func (r *Recorder) Record(ctx context.Context, e Event) error {
 		TargetID:   e.TargetID,
 		Reason:     e.Reason,
 		RequestID:  reqid.FromContext(ctx),
-		Detail:     Redact(e.Detail),
+		Detail:     detail,
 		OccurredAt: r.now().UTC(),
 	}
 	if err := r.store.insert(ctx, entry); err != nil {

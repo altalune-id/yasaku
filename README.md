@@ -74,6 +74,49 @@ Generate the secrets locally, never print them, and never overwrite an existing 
 Finish by showing `docker compose ps`, the health check result and the URL to open.
 ```
 
+## Use with an AI agent (MCP)
+
+Yasaku serves its tools over the Model Context Protocol in two ways.
+
+**HTTP, with an API key.** Set `YASAKU_MCP_ENABLED=true` and restart. In the console, mint an API
+key with `yasaku:read`, or `yasaku:read` and `yasaku:write` for an agent that records entries. Keep
+the key in an environment variable, such as `YASAKU_MCP_KEY`, and never on a command line: a shell
+expands `--header "Authorization: Bearer $KEY"` and the agent stores the literal key in its config.
+In `.mcp.json` the agent expands the variable when it connects:
+
+```json
+{
+  "mcpServers": {
+    "yasaku": {
+      "type": "http",
+      "url": "http://localhost:5150/mcp",
+      "headers": { "Authorization": "Bearer ${YASAKU_MCP_KEY}" }
+    }
+  }
+}
+```
+
+Without `YASAKU_TOKENS_ISSUER`, `/mcp` accepts API keys only. To use it from another machine, put
+the HTTPS reverse proxy from Quick start in front and use its URL: a key sent over plain HTTP can
+be read on the wire. Behind the proxy `YASAKU_HTTP_BASE_URL` is required: without it `/mcp` answers
+403 to the proxy's `Host`.
+
+**Stdio, inside the container.** No key and no `YASAKU_MCP_ENABLED` needed:
+
+```bash
+docker compose exec -T yasaku /yasaku mcp
+```
+
+`-T` is required: a TTY corrupts the JSON-RPC stream. Add `--org <slug>` when there are several
+orgs, and `--project <slug>` to pin a project. With the one-container run, use
+`docker exec -i yasaku /yasaku mcp`. With the binary, run `yasaku mcp` with the same environment as
+`serve`.
+
+Stdio acts as the org's system principal and serves setup tools only: projects, wallets,
+categories, periods and reports. Record transactions and close periods over HTTP with a key.
+
+Anything the agent runs puts its output into the model's context, including any secret it prints.
+
 ## Other ways to run
 
 **Docker, one container (SQLite).** For a quick try. Data lives in the `yasaku-data` volume.

@@ -1,6 +1,7 @@
 package boot
 
 import (
+	"io"
 	"log/slog"
 	"net/http"
 
@@ -19,6 +20,7 @@ type options struct {
 	deliverer     outbox.Deliverer
 	dispatch      outbox.WorkerOpts
 	oidcHTTP      *http.Client
+	mailOutput    io.Writer
 }
 
 func newOptions() *options { return &options{scheduler: true, consumer: true} }
@@ -48,3 +50,6 @@ func WithDispatch(d outbox.Deliverer, opts outbox.WorkerOpts) Option {
 
 // WithOIDCHTTPClient replaces the client that reaches the OIDC issuer, for a test issuer with its own certificate.
 func WithOIDCHTTPClient(c *http.Client) Option { return func(o *options) { o.oidcHTTP = c } }
+
+// WithMailOutput sends console-driver mail to w instead of stdout, so a stdio transport keeps stdout for JSON-RPC.
+func WithMailOutput(w io.Writer) Option { return func(o *options) { o.mailOutput = w } }

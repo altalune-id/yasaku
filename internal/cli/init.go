@@ -7,10 +7,13 @@ import (
 	"os"
 	"strings"
 
+	"github.com/google/uuid"
 	"github.com/spf13/cobra"
 
 	"altalune.id/yasaku/internal/onboard"
 	"altalune.id/yasaku/internal/platform/config"
+	"altalune.id/yasaku/internal/platform/tenant"
+	"altalune.id/yasaku/internal/project"
 	"altalune.id/yasaku/internal/user"
 )
 
@@ -60,6 +63,10 @@ func newInitCmd(bootServer ServerBootFn) *cobra.Command {
 			if strings.TrimSpace(name) == "" {
 				name = email
 			}
+			projectSlug = strings.TrimSpace(projectSlug)
+			if err := validateInitProject(cfg.Mode, projectSlug); err != nil {
+				return err
+			}
 
 			u, err := srv.Users.Create(cmd.Context(), user.CreateRequest{
 				Email:  email,
@@ -80,6 +87,13 @@ func newInitCmd(bootServer ServerBootFn) *cobra.Command {
 					return err
 				}
 				orgSlug = o.Slug
+				if projectSlug != "" {
+					p, err := srv.Projects.BootstrapSystem(tenant.Into(cmd.Context(), tenant.Context{OrgID: o.ID, UserID: u.ID}), o.ID, projectSlug, initProjectName)
+					if err != nil {
+						return err
+					}
+					projectSlug = p.Slug
+				}
 			}
 
 			if _, err := srv.Onboards.Complete(cmd.Context(), u.ID, onboard.MethodCLIInit); err != nil {
@@ -103,6 +117,19 @@ func newInitCmd(bootServer ServerBootFn) *cobra.Command {
 	cmd.Flags().StringVar(&projectSlug, "project-slug", "", "first project slug")
 	cmd.Flags().BoolVar(&interactive, "interactive", false, "prompt for missing values on stdin")
 	return cmd
+}
+
+const initProjectName = "Default Project"
+
+func validateInitProject(mode config.Mode, slug string) error {
+	if slug == "" {
+		return nil
+	}
+	if mode != config.ModeSelfhosted {
+		return &InitProjectInCloudError{}
+	}
+	_, err := project.New(uuid.New(), slug, initProjectName)
+	return err
 }
 
 //nolint:unparam // future callers may want to skip prompts on unmapped labels.

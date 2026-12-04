@@ -39,13 +39,83 @@ func buildMCPSurface(cfg *config.Config, log *slog.Logger, s *Services, apiSrv *
 	if !cfg.MCP.Enabled {
 		return mcpSurface{}, nil
 	}
+	resource, chain, err := mcpAuthn(cfg, s, keys)
+	if err != nil {
+		return mcpSurface{}, err
+	}
+
+	srv, err := newMCPServer(cfg, log, apiSrv, nil)
+	if err != nil {
+		return mcpSurface{}, err
+	}
+	registry := srv.Registry()
+
+	oauth := cfg.Tokens.Issuer != ""
+	log.Info("boot: mcp surface mounted",
+		slog.String("audience", cfg.MCP.Audience),
+		slog.String("metadata", resource.MetadataPath),
+		slog.Int("tools", len(registry.Names())),
+		slog.Bool("ui", cfg.MCP.AppsUI),
+		slog.Bool("oauth", oauth))
+
+	guard := mcpinternal.Authenticate(chain, resource, log)
+	scopes := registeredScopes(registry)
+	surface := mcpSurface{
+		Handler: guard(srv.Handler()),
+		Scopes:  scopes,
+		Server:  srv,
+	}
+	if oauth {
+		surface.Metadata = resource.MetadataHandler(cfg.Tokens.Issuer, scopes)
+		surface.MetadataPath = resource.MetadataPath
+	}
+	return surface, nil
+}
+
+// SECURITY: one registry source for HTTP and stdio; keep narrows it after every tool is registered, so the full scope table is still asserted.
+func newMCPServer(cfg *config.Config, log *slog.Logger, apiSrv *controlplane.Server, keep func(tool string) bool) (*rootmcp.Server, error) {
+	full := rootmcp.NewRegistry()
+	if err := registerTools(full, apiSrv); err != nil {
+		return nil, fmt.Errorf("boot: mcp tools: %w", err)
+	}
+	registry := full
+	if keep != nil {
+		registry = rootmcp.NewRegistry()
+		for _, name := range full.Names() {
+			if !keep(name) {
+				continue
+			}
+			spec, _ := full.Spec(name)
+			registry.Register(spec, full.HandlerFor(name))
+		}
+	}
+	srv := rootmcp.NewServer(
+		rootmcp.WithImplementation(mcpServerName, version.Default()),
+		rootmcp.WithRegistry(registry),
+		rootmcp.WithScopes(mcpinternal.ScopesFromContext),
+		rootmcp.WithErrorMapper(mcpErrorPayload),
+		rootmcp.WithLogger(log),
+		rootmcp.WithUI(cfg.MCP.AppsUI),
+		rootmcp.WithAllowedHosts(mcpPublicHost(cfg.HTTP)...),
+	)
+	if cfg.MCP.AppsUI {
+		srv.AddUIResource(yasakuAppResource())
+	}
+	return srv, nil
+}
+
+// SECURITY: with no tokens.issuer (selfhosted only, enforced by config) the chain accepts API keys alone and the zero Resource names no metadata document.
+func mcpAuthn(cfg *config.Config, s *Services, keys *oidcrp.KeySource) (tokens.Resource, authn.Authenticator, error) {
+	if cfg.Tokens.Issuer == "" {
+		return tokens.Resource{}, throttledAuthn(authn.Chain{s.KeyAuthn}, s.Throttle), nil
+	}
 	resource, err := tokens.NewResource(cfg.MCP.Audience)
 	if err != nil {
-		return mcpSurface{}, fmt.Errorf("boot: mcp surface: %w", err)
+		return tokens.Resource{}, nil, fmt.Errorf("boot: mcp surface: %w", err)
 	}
 	verifier, err := tokens.NewVerifier(mcpTokensConfig(cfg), keys)
 	if err != nil {
-		return mcpSurface{}, fmt.Errorf("boot: mcp verifier: %w", err)
+		return tokens.Resource{}, nil, fmt.Errorf("boot: mcp verifier: %w", err)
 	}
 	chain := throttledAuthn(authn.Chain{
 		s.KeyAuthn,
@@ -59,41 +129,7 @@ func buildMCPSurface(cfg *config.Config, log *slog.Logger, s *Services, apiSrv *
 			user.WithSuspendedContact(cfg.Compliance.ContactEmail),
 		),
 	}, s.Throttle)
-
-	registry := rootmcp.NewRegistry()
-	if err := registerTools(registry, apiSrv); err != nil {
-		return mcpSurface{}, fmt.Errorf("boot: mcp tools: %w", err)
-	}
-
-	opts := []rootmcp.Option{
-		rootmcp.WithImplementation(mcpServerName, version.Default()),
-		rootmcp.WithRegistry(registry),
-		rootmcp.WithScopes(mcpinternal.ScopesFromContext),
-		rootmcp.WithErrorMapper(mcpErrorPayload),
-		rootmcp.WithLogger(log),
-		rootmcp.WithUI(cfg.MCP.AppsUI),
-		rootmcp.WithAllowedHosts(mcpPublicHost(cfg.HTTP)...),
-	}
-	srv := rootmcp.NewServer(opts...)
-	if cfg.MCP.AppsUI {
-		srv.AddUIResource(yasakuAppResource())
-	}
-
-	log.Info("boot: mcp surface mounted",
-		slog.String("audience", cfg.MCP.Audience),
-		slog.String("metadata", resource.MetadataPath),
-		slog.Int("tools", len(registry.Names())),
-		slog.Bool("ui", cfg.MCP.AppsUI))
-
-	guard := mcpinternal.Authenticate(chain, resource, log)
-	scopes := registeredScopes(registry)
-	return mcpSurface{
-		Handler:      guard(srv.Handler()),
-		Metadata:     resource.MetadataHandler(cfg.Tokens.Issuer, scopes),
-		MetadataPath: resource.MetadataPath,
-		Scopes:       scopes,
-		Server:       srv,
-	}, nil
+	return resource, chain, nil
 }
 
 func mcpPublicHost(c config.HTTPConfig) []string {

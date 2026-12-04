@@ -56,3 +56,47 @@ func TestPrincipal_Reach(t *testing.T) {
 		})
 	}
 }
+
+func TestPrincipal_PinnedToOrg(t *testing.T) {
+	orgID := uuid.New()
+	tests := []struct {
+		name string
+		p    Principal
+		want bool
+	}{
+		{"api key", Principal{Source: SourceAPIKey, ActiveOrgID: orgID}, true},
+		{"system", System(orgID, uuid.Nil, nil), true},
+		{"oidc", Principal{Source: SourceOIDC, UserID: uuid.New(), ActiveOrgID: orgID}, false},
+		{"token", Principal{Source: SourceToken, UserID: uuid.New(), ActiveOrgID: orgID}, false},
+		{"local", Principal{Source: SourceLocal, UserID: uuid.New(), ActiveOrgID: orgID}, false},
+		{"genesis", Principal{Source: SourceGenesis, UserID: uuid.New(), ActiveOrgID: orgID}, false},
+	}
+	for _, tt := range tests {
+		if got := tt.p.PinnedToOrg(); got != tt.want {
+			t.Errorf("%s: PinnedToOrg = %v, want %v", tt.name, got, tt.want)
+		}
+	}
+}
+
+func TestSystem_IsAnOrgWideMachine(t *testing.T) {
+	orgID, projectID := uuid.New(), uuid.New()
+	scopes := []string{"a", "b"}
+	p := System(orgID, projectID, scopes)
+	scopes[0] = "mutated"
+
+	if p.Source != SourceSystem || p.Name != "stdio" {
+		t.Fatalf("System = %+v, want source system named stdio", p)
+	}
+	if p.UserID != uuid.Nil || p.KeyID != uuid.Nil || p.KeyOwnerID != uuid.Nil {
+		t.Fatalf("System carries an identity: %+v", p)
+	}
+	if p.ActiveOrgID != orgID || p.ActiveProjectID != projectID || !p.AllProjects {
+		t.Fatalf("System = %+v, want pinned to %s/%s with every project", p, orgID, projectID)
+	}
+	if p.Scopes[0] != "a" {
+		t.Fatal("System must copy its scopes")
+	}
+	if p.ReachesProject(uuid.New(), projectID) {
+		t.Fatal("System reached another org")
+	}
+}

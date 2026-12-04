@@ -13,6 +13,7 @@ import (
 	"altalune.id/yasaku/internal/category"
 	"altalune.id/yasaku/internal/ledger"
 	"altalune.id/yasaku/internal/period"
+	"altalune.id/yasaku/internal/platform/session"
 	"altalune.id/yasaku/internal/project"
 	"altalune.id/yasaku/internal/report"
 	"altalune.id/yasaku/internal/transaction"
@@ -152,6 +153,9 @@ func (s *WalletService) CreateWallet(ctx context.Context, req *connect.Request[y
 			return nil, pErr
 		}
 		opening = &amount
+	}
+	if opening != nil && !opening.IsZero() && !canAuthor(sc.principal) {
+		return nil, &OpeningAuthorMissingError{}
 	}
 
 	if !req.Msg.GetConfirm() {
@@ -495,3 +499,5 @@ func balanceOf(balances map[uuid.UUID]money.Amount, w *wallet.Wallet) *money.Amo
 	zero := money.Zero(w.Currency)
 	return &zero
 }
+
+func canAuthor(p session.Principal) bool { return p.UserID != uuid.Nil || p.KeyID != uuid.Nil }

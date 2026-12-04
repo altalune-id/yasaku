@@ -19,15 +19,15 @@ surface. This file is the contract; the recipes are the procedure.
 A **surface** is one way the outside world reaches the app, or one way the app reaches the
 outside world on a tenant's behalf. Seven, on two axes.
 
-| #   | Term              | Package                         | Mount                | Direction  | Initiated by                             |
-| --- | ----------------- | ------------------------------- | -------------------- | ---------- | ---------------------------------------- |
-| S1  | **console**       | `internal/web/handlers/`        | `/`                  | ingress    | a person, in a browser                   |
-| S2  | **control plane** | `internal/controlplane/`        | `/api/`              | ingress    | the CLI; integrator automation           |
-| S3  | **data plane**    | `internal/dataplane/`           | `/api/v1/`           | ingress    | an integrator's running product          |
-| S4  | **ingest**        | `internal/ingest/`              | `/hooks/{provider}/` | ingress    | a third party pushing to us              |
-| S5  | **dispatch**      | `internal/webhook/` + outbox    | —                    | **egress** | us, calling the tenant                   |
-| S6  | **cli**           | `internal/cli/`                 | —                    | dual-mode  | an operator, at a terminal               |
-| S7  | **mcp**           | `internal/mcp/` + `mcp/` (root) | `/mcp`               | ingress    | an MCP host acting for a person or agent |
+| #   | Term              | Package                         | Mount                | Direction  | Initiated by                                                                                         |
+| --- | ----------------- | ------------------------------- | -------------------- | ---------- | ---------------------------------------------------------------------------------------------------- |
+| S1  | **console**       | `internal/web/handlers/`        | `/`                  | ingress    | a person, in a browser                                                                               |
+| S2  | **control plane** | `internal/controlplane/`        | `/api/`              | ingress    | the CLI; integrator automation                                                                       |
+| S3  | **data plane**    | `internal/dataplane/`           | `/api/v1/`           | ingress    | an integrator's running product                                                                      |
+| S4  | **ingest**        | `internal/ingest/`              | `/hooks/{provider}/` | ingress    | a third party pushing to us                                                                          |
+| S5  | **dispatch**      | `internal/webhook/` + outbox    | —                    | **egress** | us, calling the tenant                                                                               |
+| S6  | **cli**           | `internal/cli/`                 | —                    | dual-mode  | an operator, at a terminal                                                                           |
+| S7  | **mcp**           | `internal/mcp/` + `mcp/` (root) | `/mcp`; stdio        | ingress    | an MCP host acting for a person or agent; over stdio, the system principal (holder of the DB config) |
 
 Every mount is prefixed by `http.basePath` when one is set. The one exception is the RFC 9728
 metadata documents of the control plane and MCP, which the well-known URI anchors at the host root
@@ -110,15 +110,15 @@ Each linked number opens the rule in full.
 
 ## Status of each surface in this template
 
-| Surface          | State                                                                                            |
-| ---------------- | ------------------------------------------------------------------------------------------------ |
-| S1 console       | shipped                                                                                          |
-| S2 control plane | shipped — gated by `api.enabled`                                                                 |
-| S3 data plane    | shipped — `internal/dataplane/`, blog example, gated by `dataplane.enabled`                      |
-| S4 ingest        | seam shipped — mount, chain and `Verifier`; no provider registered, so every delivery is refused |
-| S5 dispatch      | shipped — webhook endpoints, blog events; see [`webhooks`](../webhooks/README.md)                |
-| S6 cli           | shipped                                                                                          |
-| S7 mcp           | shipped — `internal/mcp/` + `mcp/`, gated by `mcp.enabled`; see [`mcp`](../mcp/README.md)        |
+| Surface          | State                                                                                                                                                                           |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1 console       | shipped                                                                                                                                                                         |
+| S2 control plane | shipped — gated by `api.enabled`                                                                                                                                                |
+| S3 data plane    | shipped — `internal/dataplane/`, blog example, gated by `dataplane.enabled`                                                                                                     |
+| S4 ingest        | seam shipped — mount, chain and `Verifier`; no provider registered, so every delivery is refused                                                                                |
+| S5 dispatch      | shipped — webhook endpoints, blog events; see [`webhooks`](../webhooks/README.md)                                                                                               |
+| S6 cli           | shipped                                                                                                                                                                         |
+| S7 mcp           | shipped — `internal/mcp/` + `mcp/`, HTTP gated by `mcp.enabled`; stdio (`yasaku mcp`) is a second transport with no route, not an eighth surface; see [`mcp`](../mcp/README.md) |
 
 A fork that needs none of S4, S5 or S7 ignores them. A fork that needs one implements it
 **here**, under this name and this mount, and escalates any rule change upstream rather than

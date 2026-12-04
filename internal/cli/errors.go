@@ -264,3 +264,21 @@ func IsUnknownProjectError(err error) bool {
 	_, ok := errors.AsType[*UnknownProjectError](err)
 	return ok
 }
+
+// InitProjectInCloudError reports init --project-slug in cloud mode, where init creates no org to hold the project.
+type InitProjectInCloudError struct{}
+
+func (*InitProjectInCloudError) Error() string {
+	return "init: --project-slug needs mode=selfhosted; in cloud mode init creates no org, so create the project in the console"
+}
+
+// ToAppError maps the refusal to InvalidArgument.
+func (e *InitProjectInCloudError) ToAppError() *apperror.AppError {
+	return apperror.New(apperror.CodeValidation, e.Error(), codes.InvalidArgument)
+}
+
+// IsInitProjectInCloudError reports whether err is an *InitProjectInCloudError.
+func IsInitProjectInCloudError(err error) bool {
+	_, ok := errors.AsType[*InitProjectInCloudError](err)
+	return ok
+}

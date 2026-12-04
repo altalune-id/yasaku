@@ -151,3 +151,35 @@ func TestWriteScopeAdmitsReads(t *testing.T) {
 		})
 	}
 }
+
+func TestSystem_HeldIsNonConsole(t *testing.T) {
+	orgID := uuid.New()
+	r := authz.NewResolver(&roles{})
+	p := session.System(orgID, uuid.Nil, authn.MintableScopes())
+
+	ctx, err := r.Bind(context.Background(), p, tenant.Context{OrgID: orgID})
+	require.NoError(t, err)
+	held := authz.Held(ctx)
+	for _, d := range authz.Catalogue() {
+		if d.Holder == authz.HolderConsole {
+			assert.NotContains(t, held, d.Permission, "the system principal holds console-only %s", d.Permission)
+			continue
+		}
+		assert.Contains(t, held, d.Permission, "the system principal lacks scope-admitted %s", d.Permission)
+	}
+
+	ctx, err = r.Bind(context.Background(), p, tenant.Context{OrgID: uuid.New()})
+	require.NoError(t, err)
+	assert.Empty(t, authz.Held(ctx), "the system principal holds permissions outside its pinned org")
+}
+
+func TestMachine_IncludesSystem(t *testing.T) {
+	orgID := uuid.New()
+	p := session.System(orgID, uuid.Nil, []string{authn.ScopeYasakuRead})
+	ctx, err := authz.NewResolver(&roles{}).Bind(context.Background(), p, tenant.Context{OrgID: orgID})
+	require.NoError(t, err)
+
+	de, ok := errors.AsType[*authz.DeniedError](authz.Can(ctx, authz.WalletsWrite))
+	require.True(t, ok)
+	assert.Equal(t, authz.SideScope, de.Side)
+}

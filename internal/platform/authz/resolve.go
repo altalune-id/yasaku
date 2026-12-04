@@ -68,6 +68,12 @@ func (r *Resolver) held(ctx context.Context, p session.Principal, orgID uuid.UUI
 		g, err := r.roleOf(ctx, orgID, p.UserID)
 		g.perms = admitted(g.perms, p.Scopes)
 		return g, err
+	case session.SourceSystem:
+		// SECURITY: the system principal holds nothing outside the org it was pinned to.
+		if orgID == uuid.Nil || orgID != p.ActiveOrgID {
+			return grant{}, nil
+		}
+		return grant{perms: admitted(all(), p.Scopes)}, nil
 	default:
 		g, err := r.roleOf(ctx, orgID, p.UserID)
 		if err != nil || g.role != "" {

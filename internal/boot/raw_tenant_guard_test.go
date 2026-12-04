@@ -22,6 +22,7 @@ var rawTenantScopes = map[string]string{ //nolint:gochecknoglobals // Immutable 
 	"web/handlers/scope.go:orgScopedRequest":    "the membership check before Bind, and MemberOrgScopes listing orgs; neither reaches a gated method",
 	"web/middleware/tenant.go:Tenant":           "wired on no surface",
 	"cli/admin.go:audited":                      "operator limits writes under the system org; limits and audit are not Can-gated",
+	"cli/init.go:newInitCmd":                    "BootstrapSystem at CLI init, as at genesis onboarding, is not Can-gated",
 	"controlplane/blog_service.go:scopeToPost":  "blog is mounted on no yasaku surface",
 	"controlplane/interceptor/tenant.go:Tenant": "the base scope; every gated handler binds again through bindTo",
 	"controlplane/reach.go:projectInOrg":        "looks the project up before the bind",
