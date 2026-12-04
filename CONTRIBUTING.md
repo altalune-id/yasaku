@@ -98,15 +98,34 @@ Two workflows publish:
   `:<version>`, `:<major>.<minor>` and `:latest`, signs it, and attaches `compose.yaml` and
   `compose.env.example` to the GitHub release.
 
-CI runs `goreleaser check` and a snapshot release on every PR. Before tagging:
+CI runs `goreleaser check` and a snapshot release on every PR.
+
+Releases come from release-please (`.github/workflows/release-please.yml`,
+`release-please-config.json`, `.release-please-manifest.json`):
+
+1. Every push to `main` or a `release/*` branch updates one release PR, "chore(<branch>): release
+   X.Y.Z". It holds the next version from the Conventional Commits since the last release
+   (`fix` gives a patch; `feat` and breaking changes give a minor before 1.0), the
+   `CHANGELOG.md` entry, and the bumps of `version/VERSION` and `package.json`.
+2. Merging that PR releases. release-please, as the `altalune-release` GitHub App, creates the
+   tag `vX.Y.Z` and a draft release with the changelog.
+3. The tag runs `release.yml`. GoReleaser fills the draft and publishes it. The
+   `compose.env.example` it attaches pins `YASAKU_VERSION` to the release's minor line; the copy in
+   the repository says `latest`.
+
+Before merging a release PR:
 
 ```bash
 go mod tidy -diff && go vet ./... && go test -race ./...
 go run golang.org/x/vuln/cmd/govulncheck@latest ./...
-git tag -a v0.1.0 -m "v0.1.0" && git push origin v0.1.0
 ```
 
-A new minor line (`0.2.0`) also bumps `YASAKU_VERSION` in `compose.env.example` in the same PR.
+To force a version, put `Release-As: X.Y.Z` in a commit body on the target branch. A
+hand-pushed `vX.Y.Z` tag still releases, without the release PR's changelog.
+
+Only the newest release line moves `:latest`, marks the GitHub release as latest, and deploys.
+A fix for an older line goes to a `release/X.Y` branch cut from its last tag; release-please opens
+that branch's own release PR.
 
 Prereleases (`v0.2.0-rc.1`) are marked by `prerelease: auto` and get no `:latest` or
 `:<major>.<minor>` tag. Never re-tag or delete a published version: the module proxy keeps the
@@ -114,9 +133,9 @@ original. Ship a fix in a new version with a `retract` directive in `go.mod`.
 
 ### Deploy
 
-After a release (not a prerelease), the `deploy` job in `release.yml` points the running service at
-`:<version>`. It runs in the GitHub environment `prod` and does nothing until that environment sets
-`DEPLOY_TARGET`. `scripts/deploy/deploy.sh <service> <image:tag>` runs the matching adapter, so it
+After a release of the newest line (not a prerelease), the `deploy` job in `release.yml` points
+the running service at `:<version>`. It runs in the GitHub environment `prod` and does nothing
+until that environment sets `DEPLOY_TARGET`. `scripts/deploy/deploy.sh <service> <image:tag>` runs the matching adapter, so it
 also works by hand.
 
 | `DEPLOY_TARGET` | Environment variables                                         | Environment secrets |

@@ -81,7 +81,7 @@ dockers_v2:
     tags:
       - "{{ .Version }}"
       - "{{ if not .Prerelease }}{{ .Major }}.{{ .Minor }}{{ end }}"
-      - "{{ if not .Prerelease }}latest{{ end }}"
+      - '{{ if and (not .Prerelease) (eq (envOrDefault "NEWEST_LINE" "true") "true") }}latest{{ end }}'
     labels:
       org.opencontainers.image.title: "{{ .ProjectName }}"
       org.opencontainers.image.version: "{{ .Version }}"
@@ -101,8 +101,11 @@ release:
     owner: "{{ .Env.GHCR_OWNER }}"
     name: "{{ .ProjectName }}"
   draft: false
+  use_existing_draft: true
+  mode: keep-existing
   prerelease: auto
+  make_latest: '{{ envOrDefault "NEWEST_LINE" "true" }}'
   extra_files:
     - glob: ./compose.yaml
-    - glob: ./compose.env.example
+    - glob: ./bin/release/compose.env.example
     - glob: ./docs/install-with-ai.md
