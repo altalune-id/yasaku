@@ -85,3 +85,43 @@ func TestList_OwnOrgOnlyNewestFirst(t *testing.T) {
 	require.Len(t, entries, 2)
 	assert.Equal(t, "second", entries[0].Action)
 }
+
+func TestAudit_StdioActor(t *testing.T) {
+	rec, pool, _ := newSQLiteRecorder(t)
+	orgID := uuid.New()
+	tctx := tenant.Into(context.Background(), tenant.Context{OrgID: orgID})
+
+	stdio := session.PrincipalInto(tctx, session.System(orgID, uuid.Nil, nil))
+	require.NoError(t, db.RunInTx(stdio, pool, func(ctx context.Context) error {
+		return rec.Record(ctx, audit.Event{Action: "wallet.created", Detail: map[string]string{"actor": "forged"}})
+	}))
+	job := session.PrincipalInto(tctx, session.Principal{})
+	require.NoError(t, db.RunInTx(job, pool, func(ctx context.Context) error {
+		return rec.Record(ctx, audit.Event{Action: "period.rolled", Detail: map[string]string{"actor": "stdio"}})
+	}))
+
+	entries, err := rec.List(tctx, audit.Filter{})
+	require.NoError(t, err)
+	require.Len(t, entries, 2)
+	byAction := map[string]audit.Entry{entries[0].Action: entries[0], entries[1].Action: entries[1]}
+	assert.Equal(t, audit.ActorSystem, byAction["wallet.created"].ActorKind)
+	assert.Equal(t, "stdio", byAction["wallet.created"].Detail["actor"])
+	assert.Equal(t, audit.ActorSystem, byAction["period.rolled"].ActorKind)
+	assert.NotContains(t, byAction["period.rolled"].Detail, "actor", "a background job must not read as stdio")
+}
+
+func TestAudit_ActorDetailOnlyForSystemKind(t *testing.T) {
+	rec, pool, _ := newSQLiteRecorder(t)
+	orgID := uuid.New()
+	tctx := tenant.Into(context.Background(), tenant.Context{OrgID: orgID})
+	odd := session.Principal{Source: session.SourceSystem, Name: "stdio", UserID: uuid.New(), Email: "x@example.com"}
+	require.NoError(t, db.RunInTx(session.PrincipalInto(tctx, odd), pool, func(ctx context.Context) error {
+		return rec.Record(ctx, audit.Event{Action: "wallet.created"})
+	}))
+
+	entries, err := rec.List(tctx, audit.Filter{})
+	require.NoError(t, err)
+	require.Len(t, entries, 1)
+	assert.Equal(t, audit.ActorUser, entries[0].ActorKind)
+	assert.NotContains(t, entries[0].Detail, "actor", "a row recorded for a person must not read as stdio")
+}

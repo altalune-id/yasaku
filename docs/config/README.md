@@ -102,7 +102,7 @@ one account once and never overwrite it. Boot writes nothing — it reconciles t
 | `http.baseURL`                      | `""`                    | `required`                        | Public URL. Both resource identifiers derive from it.                                                                                                                                                            |
 | `http.cookieSecure`                 | `baseURL` is https      | `-`                               | Marks cookies `Secure`; an explicit `true` or `false` wins over the default.                                                                                                                                     |
 | `http.stateSecret`                  | `""`                    | `required, secret, bootstrap`     | Base64url, at least 32 bytes (`openssl rand -hex 32`); every signed cookie gets its own key derived from it. Required in `cloud`; `selfhosted` mints an ephemeral key when empty.                                |
-| `tokens.issuer`                     | `""`                    | `required, mode:cloud`            | Issuer the bearer verifier trusts; must equal `oidc.issuer`. **MCP needs it always.**                                                                                                                            |
+| `tokens.issuer`                     | `""`                    | `required, mode:cloud`            | Issuer the bearer verifier trusts; must equal `oidc.issuer`. **MCP in `cloud` needs it**; empty in `selfhosted` means keys-only MCP.                                                                             |
 | `tokens.audience`                   | `baseURL+basePath+/api` | `required, mode:cloud, bootstrap` | The control plane's Othra resource identifier. Not the MCP audience.                                                                                                                                             |
 | `tokens.clockSkew`                  | `60s`                   | `-`                               | Leeway on `exp` / `iat` / `nbf`.                                                                                                                                                                                 |
 | `tokens.introspection.clientID`     | `""`                    | `-`                               | The API resource server's public id; set it to accept `othra_pt_` personal tokens.                                                                                                                               |
@@ -131,7 +131,7 @@ one account once and never overwrite it. Boot writes nothing — it reconciles t
 | Key                     | Default | Awareness  | Meaning                                                                                                                                                                                                                                |
 | ----------------------- | ------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `http.trustedProxyHops` | `0`     | `required` | How many proxies that append to `X-Forwarded-For` sit in front of the server; rate limits key on that entry from the right, else the connection address. Too high lets a client spoof its IP; too low puts every client in one bucket. |
-| `http.clientIPHeader`   | `""`    |            | A header the edge overwrites with the client IP (`X-Real-Ip` on Railway); a valid IP there keys rate limits ahead of `http.trustedProxyHops`. Set it only when the edge overwrites a client-sent value. |
+| `http.clientIPHeader`   | `""`    |            | A header the edge overwrites with the client IP (`X-Real-Ip` on Railway); a valid IP there keys rate limits ahead of `http.trustedProxyHops`. Set it only when the edge overwrites a client-sent value.                                |
 | `rateLimit.enabled`     | `true`  | `-`        | Every rate limit. Off, no rule refuses a call; for a self-hosted instance behind its own limits.                                                                                                                                       |
 
 Rules and budgets: [`platform`](../platform/README.md#rate-limits).
@@ -155,8 +155,9 @@ Rules and budgets: [`platform`](../platform/README.md#rate-limits).
 
 ## MCP and queue
 
-- `mcp.enabled` mounts S7 at `basePath + /mcp`; boot fails without `tokens.issuer` and without
-  `http.baseURL` or `mcp.audience`. Keys, defaults, setup order, Apps UI: [`mcp`](../mcp/README.md).
+- `mcp.enabled` mounts S7 at `basePath + /mcp`. With `tokens.issuer` set, boot fails without
+  `http.baseURL` or `mcp.audience`. Without it, `cloud` refuses to boot and `selfhosted` accepts
+  API keys only. Keys, defaults, setup order, Apps UI: [`mcp`](../mcp/README.md).
 - `queue.*` is the NATS connection behind `Submit` and `Emit`: [`queue`](../queue/README.md#config).
 
 ## Database

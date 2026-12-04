@@ -142,6 +142,9 @@ func BootServer(ctx context.Context, cfg *config.Config, opts ...Option) (*Serve
 		_ = shutdownOTel(context.Background())
 		return nil, fmt.Errorf("boot: mailer: %w", err)
 	}
+	if console, ok := mail.(*mailer.Console); ok && o.mailOutput != nil {
+		console.W = o.mailOutput
+	}
 
 	sinks := notify.Build(cfg.Observability.Reporter, mail, log)
 	reporter := apperror.NewReporter(log, cfg.Mode.IsProduction(),

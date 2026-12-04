@@ -21,7 +21,7 @@ import (
 func principal(ctx context.Context) (session.Principal, error) {
 	p := session.PrincipalFrom(ctx)
 	usable := p.UserID != uuid.Nil
-	if p.Source == session.SourceAPIKey {
+	if p.PinnedToOrg() {
 		usable = p.ActiveOrgID != uuid.Nil
 	}
 	if !usable {
@@ -56,7 +56,7 @@ func scopeToProject(ctx context.Context, sc Scope, projects *project.Service, pr
 		return nil, nil, err
 	}
 	proj, err := projectInOrg(ctx, projects, p, p.ActiveOrgID, pid)
-	if p.Source != session.SourceAPIKey && project.IsNotFoundError(err) {
+	if !p.PinnedToOrg() && project.IsNotFoundError(err) {
 		proj, err = projectInMemberships(ctx, sc.Orgs, projects, p, pid)
 		if err == nil {
 			p.ActiveOrgID = proj.OrgID
@@ -112,7 +112,7 @@ func scopeToOrg(ctx context.Context, sc Scope, orgQuery string) (context.Context
 	if err != nil {
 		return nil, session.Principal{}, err
 	}
-	if strings.TrimSpace(orgQuery) == "" && (p.ActiveOrgID != uuid.Nil || p.Source == session.SourceAPIKey) {
+	if strings.TrimSpace(orgQuery) == "" && (p.ActiveOrgID != uuid.Nil || p.PinnedToOrg()) {
 		bound, err := bindTo(ctx, sc, p, p.ActiveOrgID, uuid.Nil)
 		return bound, p, err
 	}

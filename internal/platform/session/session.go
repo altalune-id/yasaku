@@ -3,6 +3,7 @@ package session
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -16,6 +17,7 @@ const (
 	SourceToken   Source = "token"
 	SourceLocal   Source = "local"
 	SourceAPIKey  Source = "apikey"
+	SourceSystem  Source = "system"
 )
 
 // KeyKind is the kind of API key a key principal holds; the empty kind is no key.
@@ -77,6 +79,23 @@ type Principal struct {
 
 // SupportTTL is how long a support visit lasts before it ends or is renewed.
 const SupportTTL = 60 * time.Minute
+
+// System is the Principal of the stdio MCP command, pinned to orgID and holding scopes. SECURITY: only boot's stdio entry may call it.
+func System(orgID, projectID uuid.UUID, scopes []string) Principal {
+	return Principal{
+		Source:          SourceSystem,
+		Name:            "stdio",
+		ActiveOrgID:     orgID,
+		ActiveProjectID: projectID,
+		AllProjects:     true,
+		Scopes:          slices.Clone(scopes),
+	}
+}
+
+// PinnedToOrg reports whether p's ActiveOrgID is its grant, as for an API key or the system principal, so it is checked and never moved.
+func (p Principal) PinnedToOrg() bool {
+	return p.Source == SourceAPIKey || p.Source == SourceSystem
+}
 
 // Support is a staff member's audited, read-only visit to one org.
 type Support struct {

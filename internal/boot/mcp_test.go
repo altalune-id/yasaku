@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/altalune-id/oidcrp/oidcrptest"
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -129,7 +130,7 @@ func newMCPFixture(t *testing.T, opts mcpOpts) *mcpFixture {
 		Issuer: issuer.url, Subject: tokenSubject, Email: tokenEmail, EmailVerified: true, Name: "MCP Agent",
 	})
 	require.NoError(t, err)
-	o, err := srv.Orgs.Create(ctx, org.CreateRequest{Slug: "mcp-org", Name: "MCP Org", OwnerID: owner.ID})
+	o, err := fixtureOrg(ctx, srv, cfg.Mode, owner.ID)
 	require.NoError(t, err)
 
 	orgCtx := fakes.Owner(ctx, tenant.Context{OrgID: o.ID, UserID: owner.ID})
@@ -150,6 +151,13 @@ func newMCPFixture(t *testing.T, opts mcpOpts) *mcpFixture {
 		readKey:   readKey,
 		noneKey:   noneKey,
 	}
+}
+
+func fixtureOrg(ctx context.Context, srv *boot.Server, mode config.Mode, ownerID uuid.UUID) (*org.Org, error) {
+	if mode == config.ModeSelfhosted {
+		return srv.Orgs.BootstrapSingleton(ctx, "mcp-org", "MCP Org", ownerID)
+	}
+	return srv.Orgs.Create(ctx, org.CreateRequest{Slug: "mcp-org", Name: "MCP Org", OwnerID: ownerID})
 }
 
 func (f *mcpFixture) call(t *testing.T, credential string, body any) *httptest.ResponseRecorder {

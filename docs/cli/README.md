@@ -20,14 +20,18 @@ is a procedure, not a contract: [`howto/cli-command.md`](../howto/cli-command.md
 
 R11: the CLI owns no verbs. What a command calls decides which credential it needs.
 
-| Reaches                                    | Commands                                                                                  | Credential                  |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------- | --------------------------- |
-| in-process services (`ServerBootFn`)       | `init`, `serve`, `migrate`, `scheduler`, `org`, `project`, `invite`, `auth login` (local) | local profile, or DB        |
-| the database, as the migrator role         | `admin limits`                                                                            | DB                          |
-| control plane S2, Connect (`ClientBootFn`) | `todo`, `auth whoami`, `auth login --url` (its `Whoami`)                                  | profile token, or `--token` |
-| Othra, OAuth 2.0                           | `auth login --url` (RFC 8252 loopback), `auth logout` (RFC 7009), refreshes               | native public client, PKCE  |
-| data plane S3, REST                        | `blog`                                                                                    | API key                     |
-| nothing but `config.Load`                  | `version`, `healthz`, `completion`                                                        | none                        |
+| Reaches                                    | Commands                                                                                         | Credential                  |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------ | --------------------------- |
+| in-process services (`ServerBootFn`)       | `init`, `serve`, `migrate`, `scheduler`, `mcp`, `org`, `project`, `invite`, `auth login` (local) | local profile, or DB        |
+| the database, as the migrator role         | `admin limits`                                                                                   | DB                          |
+| control plane S2, Connect (`ClientBootFn`) | `todo`, `auth whoami`, `auth login --url` (its `Whoami`)                                         | profile token, or `--token` |
+| Othra, OAuth 2.0                           | `auth login --url` (RFC 8252 loopback), `auth logout` (RFC 7009), refreshes                      | native public client, PKCE  |
+| data plane S3, REST                        | `blog`                                                                                           | API key                     |
+| nothing but `config.Load`                  | `version`, `healthz`, `completion`                                                               | none                        |
+
+`mcp` serves the stdio MCP transport as the org's system principal (`--org`, `--project`); it
+writes only JSON-RPC to stdout ([`mcp`](../mcp/README.md#stdio)). `init --project-slug` creates the
+org's first project in `selfhosted` mode and is refused in `cloud`.
 
 `org`, `project` and `invite` act as the local profile's principal and fail with exit `2` without
 one; they refuse `--url`, `--token` and `--token-file`. `todo` fails with exit `2` without a remote
@@ -39,7 +43,7 @@ Args, flags and what each command prints: [`commands`](commands.md).
 
 ```
 yasaku
-├─ Runtime   init · serve · migrate {up,status,down-to} · scheduler {list,run} · admin limits {list,set,unset}
+├─ Runtime   init · serve · migrate {up,status,down-to} · scheduler {list,run} · mcp · admin limits {list,set,unset}
 ├─ Auth      auth {login,logout,whoami}
 ├─ Tenancy   org {list,create} · project {list,create} · invite {list,send,revoke}
 ├─ Domain    todo {list,add,toggle,delete}                             control plane S2

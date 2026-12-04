@@ -93,6 +93,7 @@ func NewRootCmd(bootServer ServerBootFn, bootClient ClientBootFn) *cobra.Command
 		markOperator(newInitCmd(bootServer)),
 		markOperator(newMigrateCmd(bootServer)),
 		markOperator(newSchedulerCmd(bootServer)),
+		markOperator(newMCPCmd(bootServer)),
 		newAuthCmd(bootServer, bootClient),
 		markOperator(newOrgCmd(bootServer)),
 		markOperator(newProjectCmd(bootServer)),
