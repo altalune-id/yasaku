@@ -4,6 +4,11 @@ on:
   push:
     tags:
       - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to build again, such as v0.1.0
+        required: true
 
 permissions:
   contents: write
@@ -17,11 +22,13 @@ jobs:
     outputs:
       newest: ${{ steps.line.outputs.newest }}
     env:
+      TAG: ${{ inputs.tag || github.ref_name }}
       GHCR_OWNER: ${{ github.repository_owner }}
       GOTOOLCHAIN: local
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
           fetch-depth: 0
       - uses: actions/setup-go@v6
         with:
@@ -29,7 +36,8 @@ jobs:
       - name: Stamp the starter env and find the newest release line
         id: line
         run: |
-          v="${GITHUB_REF_NAME#v}"
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-.+)?$ ]] || { echo "not a release tag: $TAG"; exit 1; }
+          v="${TAG#v}"
           case "$v" in
             *-*) pin="$v" ;;
             *) pin="$(echo "$v" | cut -d. -f1,2)" ;;
@@ -38,7 +46,7 @@ jobs:
           sed "s/^YASAKU_VERSION=.*/YASAKU_VERSION=${pin}/" compose.env.example > bin/release/compose.env.example
           grep -qx "YASAKU_VERSION=${pin}" bin/release/compose.env.example
           newest="$(git tag -l 'v*.*.*' | { grep -v -e '-' || true; } | sort -V | tail -1)"
-          echo "newest=$([ "$newest" = "$GITHUB_REF_NAME" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "newest=$([ "$newest" = "$TAG" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-qemu-action@v4
       - uses: docker/setup-buildx-action@v4
@@ -50,6 +58,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - uses: sigstore/cosign-installer@v3
+      - uses: anchore/sbom-action/download-syft@v0.24.4
 
       - uses: goreleaser/goreleaser-action@v7
         with:
@@ -58,6 +67,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NEWEST_LINE: ${{ steps.line.outputs.newest }}
+          GORELEASER_CURRENT_TAG: ${{ env.TAG }}
 
       - name: Attest build provenance
         uses: actions/attest-build-provenance@v4
@@ -86,7 +96,7 @@ jobs:
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
-      - name: Deploy ${{ github.ref_name }}
+      - name: Deploy ${{ inputs.tag || github.ref_name }}
         if: ${{ vars.DEPLOY_TARGET != '' }}
         env:
           DEPLOY_TARGET: ${{ vars.DEPLOY_TARGET }}
@@ -94,4 +104,5 @@ jobs:
           IMAGE: ghcr.io/${{ github.repository_owner }}/yasaku
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
           ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
-        run: bash scripts/deploy/deploy.sh "$SERVICE" "$IMAGE:${GITHUB_REF_NAME#v}"
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: bash scripts/deploy/deploy.sh "$SERVICE" "$IMAGE:${TAG#v}"
