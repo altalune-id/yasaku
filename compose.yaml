@@ -37,7 +37,7 @@ services:
       start_period: 15s
 
   postgres:
-    image: postgres:17.12-alpine
+    image: postgres:19.0-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: yasaku
