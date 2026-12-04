@@ -14,6 +14,8 @@ permissions:
 jobs:
   goreleaser:
     runs-on: ubuntu-latest
+    outputs:
+      newest: ${{ steps.line.outputs.newest }}
     env:
       GHCR_OWNER: ${{ github.repository_owner }}
       GOTOOLCHAIN: local
@@ -24,13 +26,19 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
-      - name: compose.env.example pins this release line
-        if: ${{ !contains(github.ref_name, '-') }}
+      - name: Stamp the starter env and find the newest release line
+        id: line
         run: |
-          want="$(echo "${GITHUB_REF_NAME#v}" | cut -d. -f1,2)"
-          grep -qx "YASAKU_VERSION=${want}" compose.env.example && exit 0
-          echo "compose.env.example must set YASAKU_VERSION=${want}"
-          exit 1
+          v="${GITHUB_REF_NAME#v}"
+          case "$v" in
+            *-*) pin="$v" ;;
+            *) pin="$(echo "$v" | cut -d. -f1,2)" ;;
+          esac
+          mkdir -p bin/release
+          sed "s/^YASAKU_VERSION=.*/YASAKU_VERSION=${pin}/" compose.env.example > bin/release/compose.env.example
+          grep -qx "YASAKU_VERSION=${pin}" bin/release/compose.env.example
+          newest="$(git tag -l 'v*.*.*' | { grep -v -e '-' || true; } | sort -V | tail -1)"
+          echo "newest=$([ "$newest" = "$GITHUB_REF_NAME" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-qemu-action@v4
       - uses: docker/setup-buildx-action@v4
@@ -49,6 +57,7 @@ jobs:
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NEWEST_LINE: ${{ steps.line.outputs.newest }}
 
       - name: Attest build provenance
         uses: actions/attest-build-provenance@v4
@@ -57,7 +66,7 @@ jobs:
 
   deploy:
     needs: goreleaser
-    if: ${{ !contains(github.ref_name, '-') }}
+    if: ${{ needs.goreleaser.outputs.newest == 'true' }}
     runs-on: ubuntu-latest
     environment: prod
     permissions:
