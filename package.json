@@ -1,6 +1,6 @@
 {
   "name": "yasaku",
-  "version": "0.1.0-dev",
+  "version": "0.1.0",
   "private": true,
   "description": "Yasaku: track your money from payday to payday.",
   "engines": {
@@ -26,10 +26,20 @@
     "prettier": "3.9.9"
   },
   "lint-staged": {
-    "*.go": ["gofmt -l -e"],
-    "Dockerfile": ["sh -c 'if command -v hadolint >/dev/null 2>&1; then hadolint \"$@\"; else echo \"warn: hadolint not installed — skipping (brew install hadolint to enable)\"; fi' _"],
-    "*.{yml,yaml}": ["sh -c 'if command -v yamllint >/dev/null 2>&1; then yamllint -c .yamllint.yaml \"$@\"; else echo \"warn: yamllint not installed — skipping (brew install yamllint to enable)\"; fi' _"],
-    "api/**/*.proto": ["sh -c 'pnpm exec buf lint' _"],
-    "*.md": ["prettier --check"]
+    "*.go": [
+      "gofmt -l -e"
+    ],
+    "Dockerfile": [
+      "sh -c 'if command -v hadolint >/dev/null 2>&1; then hadolint \"$@\"; else echo \"warn: hadolint not installed — skipping (brew install hadolint to enable)\"; fi' _"
+    ],
+    "*.{yml,yaml}": [
+      "sh -c 'if command -v yamllint >/dev/null 2>&1; then yamllint -c .yamllint.yaml \"$@\"; else echo \"warn: yamllint not installed — skipping (brew install yamllint to enable)\"; fi' _"
+    ],
+    "api/**/*.proto": [
+      "sh -c 'pnpm exec buf lint' _"
+    ],
+    "*.md": [
+      "prettier --check"
+    ]
   }
 }
