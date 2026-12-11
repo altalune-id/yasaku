@@ -24,7 +24,7 @@ export const site = {
   xDefault: "en" as Locale,
   apps: [
     { name: "Yasaku", href: `${origin}/yasaku/` },
-    { name: "GOpenWA", href: `${origin}/openwa/` },
+    { name: "GOpenWA", href: `${origin}/gopenwa/` },
     { name: "OAgent", href: `${origin}/oagent/` },
     { name: "Othra", href: `${origin}/othra/` },
     { name: "OpenSheet", href: `${origin}/opensheet/` },
