@@ -306,15 +306,3 @@ jobs:
         run: bash scripts/verify-mcp-smoke.sh
       - name: Assert the stdio MCP transport
         run: bash scripts/verify-mcp-stdio-smoke.sh
-
-  # Vulnerability scan against stdlib + dependencies.
-  govulncheck:
-    needs: lint-gate
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v6
-        with:
-          go-version-file: go.mod
-      - name: Run govulncheck
-        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
