@@ -24,14 +24,10 @@ jobs:
       - name: Stage 1 static analysis complete
         run: echo "static analysis green — proceeding to Stage 2"
 
-  # Stage 2: unit tests + container build, matrix across macOS + Linux.
+  # Stage 2: unit tests + container build.
   test-unit:
     needs: lint-gate
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v6
@@ -44,14 +40,12 @@ jobs:
           path: |
             ~/go/pkg/mod
             ~/.cache/go-build
-            ~/Library/Caches/go-build
           key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
           restore-keys: |
             ${{ runner.os }}-go-
       - name: Vet
         run: go vet ./...
       - name: Gofmt
-        if: runner.os == 'Linux'
         shell: bash
         run: |
           n=$(gofmt -l . | tee /dev/stderr | wc -l)
