@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.2](https://github.com/altalune-id/yasaku/compare/v0.1.1...v0.1.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **deps:** bump oidcrp and oauthrs to v0.1.0 ([#115](https://github.com/altalune-id/yasaku/issues/115)) ([23c896d](https://github.com/altalune-id/yasaku/commit/23c896d4469db30187ead69b842465f83120606c))
+
 ## [0.1.1](https://github.com/altalune-id/yasaku/compare/v0.1.0...v0.1.1) (2026-12-11)
 
 
