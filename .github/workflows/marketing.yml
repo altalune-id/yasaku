@@ -54,6 +54,8 @@ jobs:
       - run: pnpm install --frozen-lockfile --filter yasaku-marketing...
         working-directory: .
       - run: pnpm run build
+        env:
+          VITE_SITE_NOINDEX: ${{ vars.VITE_SITE_NOINDEX }}
       - run: pnpm exec wrangler deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_MARKETING_API_TOKEN }}

@@ -29,6 +29,7 @@ in `dist/_headers`.
 
 - `VITE_SITE_NOINDEX` unset, or any value except `false`: noindex on.
 - `VITE_SITE_NOINDEX=false vp run build`: both signals are gone.
+- The `deploy` job in `marketing.yml` reads the value from the GitHub Actions variable `VITE_SITE_NOINDEX`.
 
 Precondition for turning it off: `https://altalune.id/robots.txt` returns 200 or 404. Any other status, such as a
 5xx, makes Google treat the whole host as disallowed.
